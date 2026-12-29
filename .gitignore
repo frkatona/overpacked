@@ -1,0 +1,7 @@
+.godot/
+client.local
+Release/
+*.pdb
+*.blend1
+addons/epic-online-services-godot/bin/
+*.mp4
