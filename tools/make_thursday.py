@@ -45,7 +45,7 @@ sheet('concepts/thursday-textures.png', 5)
 U0, W0 = -95.4, 45.; GU, GW = U0 + np.arange(184) * STEP, W0 + np.arange(101) * STEP; uu, ww = np.meshgrid(GU, GW, indexing='ij'); ROAD, HALT, MID = -5.2, -6.2, -29.9
 H = np.interp(uu, [-95.4, -94.2, -92.6, -57., -53., -50, -40, -36, -35, -33.4, -32.9, -26.9, -26.4, -25, -22, -13, -7, -3.9], [-6.1, -5.6, -5.2, -5.2, -5.1, -4.95, -4.9, -5.0, -5.06, -5.06, ROAD, ROAD, -5.06, -5.06, -5.1, -5.3, HALT, HALT])
 H += .22 * (1 - ease(uu, -40, -36.5)) * (1 - ease(ww, 60, 63)) * ease(uu, -55, -51); H += .06 * np.sin(ww * .5 + uu * .3) * (1 - ease(uu, -54, -46)); LANE = (62.7, 66.3); k = ease(ww, 61.6, 62.7) * (1 - ease(ww, 66.3, 67.2)) * (uu < -34.9); H = H * (1 - k) + np.interp(uu, [-57.4, -52, -35], [-5.2, -5.1, -5.06]) * k * (uu > -57.4) + H * k * (uu <= -57.4)
-BANK = ease(ww, 53.2, 55.6) * (1 - ease(ww, 59.4, 61.4)) * ease(uu, -21.4, -19.4) * (1 - ease(uu, -14.6, -11.8)); H += 2.35 * BANK; DEN = (-92., -70., 50.5, 93.7); H = np.where((uu >= DEN[0]) & (uu <= DEN[1]) & (ww >= DEN[2]) & (ww <= DEN[3]), -4.9, H); H = np.where((uu > DEN[1]) & (uu <= DEN[1] + 1.5) & (np.abs(ww - 64.5) < 2.3), -4.9 - .3 * (uu - DEN[1]) / 1.5, H)   # Deacon Possum's stands there (make_deacon.py)
+BANK = ease(ww, 53.2, 55.6) * (1 - ease(ww, 59.4, 61.4)) * ease(uu, -21.4, -19.4) * (1 - ease(uu, -14.6, -11.8)); H += 2.35 * BANK; DEN = (-92., -70., 50.5, 93.7); H = np.where((uu >= DEN[0]) & (uu <= DEN[1]) & (ww >= DEN[2]) & (ww <= DEN[3]), -4.9, H); LOFT = (-70.4, -57.4, 79.5, 93.7); H = np.where((uu >= LOFT[0]) & (uu <= LOFT[1]) & (ww >= LOFT[2]) & (ww <= LOFT[3]), -4.9, H); H = np.where((uu > DEN[1]) & (uu <= DEN[1] + 1.5) & (np.abs(ww - 64.5) < 2.3), -4.9 - .3 * (uu - DEN[1]) / 1.5, H)   # Deacon Possum's stands there (make_deacon.py)
 PLAZA = (ww > 84.6) & (uu > -38) & (uu < -21.8); H = np.where(PLAZA, np.maximum(H, -5.12), H)
 class Frame:
     """A house as whoever stands before it sees it: r to the right, d into it, h up. It looks along +u, -u or -w."""
@@ -64,6 +64,7 @@ for F, r0, half, rise in ((DUP, 0, 1.3, .72), (RUST, 0, 1.3, .6), (CREAM, 0, 1.3
 H = np.round(H, 2); settle(U0, W0, H); data.update(road=ROAD, start=[MID, 57.], face=[0, 1])
 def what(u, w):
     if DEN[0] < u < DEN[1] and DEN[2] < w < DEN[3]: return 'T_carpet' if w < 78.6 else 'T_cloud'   # the second is the Upper Room's (make_upper.py)
+    if LOFT[0] < u < LOFT[1] and LOFT[2] < w < LOFT[3]: return 'T_loft'   # the Choir Loft's (make_loft.py)
     if u < -57.4: return 'T_oldtar' if -69.4 < u and 48 < w < 90 or u > -70.2 and abs(w - 64.5) < 2.4 else 'T_leafy'
     if STEPS[int((u - U0) / STEP), int((w - W0) / STEP)]: return 'T_block'
     if PLAZA[int((u - U0) / STEP), int((w - W0) / STEP)]: return 'T_brownstone' if w < 86 else 'T_walk'

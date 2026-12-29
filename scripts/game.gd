@@ -106,7 +106,7 @@ func _set_act(n: int) -> void:
 	if _snow: _snow.queue_free(); _snow = null
 	if n == 3:   # tags, coming down like snow
 		_snow = CPUParticles3D.new(); _snow.mesh = QuadMesh.new(); _snow.material_override = Fx._form(0); _snow.amount = 90; _snow.lifetime = 7.; _snow.preprocess = 5.; _snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _snow.emission_box_extents = Vector3(24, 1, 24); _snow.position = Vector3(0, 13, 0); _snow.direction = Vector3(.4, -1, .1); _snow.spread = 14.; _snow.gravity = Vector3.ZERO; _snow.initial_velocity_min = 1.5; _snow.initial_velocity_max = 2.6; _snow.angle_max = 180.; _snow.angular_velocity_min = -70.; _snow.angular_velocity_max = 70.; _snow.scale_amount_min = .16; _snow.scale_amount_max = .3; _snow.color = Color("fffaf0").srgb_to_linear(); _snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_snow)
-func _tune() -> void: Sfx.tune("tune_menu" if phase in [MENU, OVER] else "tune_pack" if phase != FIGHT else "tune_wood" if wood else "tune_roo" if arena.deacon.playing >= 0 and Deacon.D.cabs[arena.deacon.playing].id == "roo" else "tune_upper" if Deacon.wears() and act == 1 and Upper.inside(me().position) else "tune_jubilee" if Deacon.wears() and act == 1 else "tune_thursday" if act == 1 and arena.thursday.mood > .5 or Town.turn(round_number) == 2 else "tune_town" if Town.turn(round_number) else ["tune_fight", "tune_fitting", "tune_coat"][act - 1])
+func _tune() -> void: Sfx.tune("tune_menu" if phase in [MENU, OVER] else "tune_pack" if phase != FIGHT else "tune_wood" if wood else "tune_roo" if arena.deacon.playing >= 0 and Deacon.D.cabs[arena.deacon.playing].id == "roo" else "" if Deacon.wears() and act == 1 and Loft.inside(me().position) else "tune_upper" if Deacon.wears() and act == 1 and Upper.inside(me().position) else "tune_jubilee" if Deacon.wears() and act == 1 else "tune_thursday" if act == 1 and arena.thursday.mood > .5 or Town.turn(round_number) == 2 else "tune_town" if Town.turn(round_number) else ["tune_fight", "tune_fitting", "tune_coat"][act - 1])
 ## One act ends and the next begins: a moment to breathe, everybody up again, and somebody new steps out where the last one fell.
 @rpc("authority", "call_local", "reliable")
 func _new_act(n: int, at: Vector3) -> void:
@@ -666,6 +666,12 @@ func _hit(by: int, all: Array) -> void:
 	for a in all:
 		var m: Monster = monsters.get(a[0])
 		if m and m.position.distance_to(h.position) < 20.: m.blow(clampf(a[1], 0., 3000.), a[2].limit_length(60.), a[3], a[4], a[5], by, clampf(a[6], 0., 12.))
+## What the Choir Loft is set to, and what the angel has written, for somebody who comes in later.
+func loft_ask() -> void: if Net.mode == "client": _loft_asked.rpc_id(1)
+@rpc("any_peer", "call_remote", "reliable")
+func _loft_asked() -> void: if Net.is_host(): _loft_told.rpc_id(multiplayer.get_remote_sender_id(), arena.deacon.loft.whole())
+@rpc("authority", "call_remote", "reliable")
+func _loft_told(d: PackedByteArray) -> void: arena.deacon.loft.told(d)
 ## A little something for the others to see. It goes through the host.
 func did(what: String, a: int, b: int) -> void:
 	if Net.mode == "solo": return

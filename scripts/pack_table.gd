@@ -3,6 +3,8 @@ extends Control
 ## The evidence board: the counter where things are bought, the pack, the bench, and what it all adds up to. Red string goes from whatever helps to whatever it helps.
 
 const C := 24.             # a cell
+const ROW := 7             # how many go in a row of what's set aside
+const SHELF := Vector2(23, 18)
 var game: Node
 var held: Variant = null    # {id, level, turns} in the hand
 var _from := {}             # where it came from, to go back to
@@ -12,6 +14,7 @@ var _mouse := Vector2.ZERO
 var _t := 0.
 var _pops := {}
 var ready_on := false
+var _links := []            # what does something for what I point at: {name, r: Rect2, out, into, now}
 var _scraps := Cut.Scraps.new()
 var _shake := 0.
 var _stamp := 9.
@@ -93,9 +96,9 @@ func nudge(way: Vector2i) -> void:
 	if held != null:
 		var b := Items.box(held.id, held.turns); var w := _where() + way
 		if _mouse.y < _origin().y + Pack.H * C + 4.:
-			if w.y + b.y > Pack.H and way.y > 0: _mouse = _spots["bench%d" % clampi(w.x, 0, Pack.BENCH - 1)].get_center(); return
+			if w.y + b.y > Pack.H and way.y > 0: _mouse = _spots["bench%d" % clampi(int((_mouse.x - _origin().x) / SHELF.x), 0, ROW - 1)].get_center(); return
 			_mouse = _origin() + Vector2(clampi(w.x, 0, Pack.W - b.x), clampi(w.y, 0, Pack.H - b.y)) * C + _grab; return
-		if way.y < 0: _mouse = _origin() + Vector2(clampi(int((_mouse.x - _origin().x) / C), 0, Pack.W - b.x), Pack.H - b.y) * C + _grab; return
+		if way.y < 0 and _mouse.y < _origin().y + Pack.H * C + 18. + SHELF.y: _mouse = _origin() + Vector2(clampi(int((_mouse.x - _origin().x) / C), 0, Pack.W - b.x), Pack.H - b.y) * C + _grab; return
 	var to: Array = []
 	for n in _spots: if (held != null and (n == "sell" or n.begins_with("bench"))) or (held == null and n != "sell" and not (n.begins_with("bench") and pack().bench[int(n.right(1))] == null)): to.append(_spots[n].get_center())
 	if held == null:
@@ -138,16 +141,34 @@ func _drop(hold := false) -> void:
 	var p := pack(); var w := _where(); var twin: Variant = p.twin(held, cell_at(_mouse))
 	if twin != null: _paid(); twin.level += 1; held = null; _hooray("merged", _mouse, 40, ["gold", "pale"]); _shake = .5; _says("merge"); for c in p.cells_of(twin): _pops[c] = 1.
 	if twin != null: return
+	if _from.kind != "shop" and not p.swap_plan(held, w, _from).is_empty() and _over_pack():
+		var plan := p.swap_plan(held, w, _from); p.swap(held, w, _from); held = null; Sfx.play("place"); Sfx.play("turn", null, .8, 1.2); _scraps.burst(_mouse, 10, 120., ["teal", "gold"], 2); for q in plan: if q.has("x"): for c in p.cells_of(q.t): _pops[c] = .7
+		return
 	if p.fits(held, w): _paid(); p.place(held, w); held = null; Sfx.play("place"); Sfx.play("cut", null, .7, pow(2., [0, 3, 5, 6, 7, 10, 12, 15][w.x] / 12.)); _scraps.burst(_mouse, 6, 100., ["pale", "gold"], 2); return
 	for i in Pack.BENCH:
 		if not _in("bench%d" % i): continue
 		var o: Variant = p.bench[i]
 		if o == null: _paid(); p.bench[i] = held; held = null; Sfx.play("place"); return
 		if o.id == held.id and o.level == held.level and o.level < Items.TOP_LEVEL: _paid(); o.level += 1; held = null; _hooray("merged", _mouse, 40, ["gold", "pale"]); return
+		if _bench_swap(i): held = null; Sfx.play("place"); Sfx.play("turn", null, .8, 1.2); return
 	if _in("sell") and _from.kind != "shop": p.sell(held); held = null; _hooray("sell", _mouse, 22, ["gold"]); Sfx.play("stamp", null, .6); _says("sell"); return
 	if cell_at(_mouse).x >= 0 and cell_at(_mouse).x < Pack.W and _mouse.y > _origin().y and _mouse.y < _origin().y + Pack.H * C: _no()
 	else: Sfx.play("pick")
 	if not hold: put_back()
+func _over_pack() -> bool: var c := cell_at(_mouse); return c.x >= 0 and c.y >= 0 and c.x < Pack.W and c.y < Pack.H
+## What's in the hand goes where that one was set aside, and that one goes where the hand took its own from.
+func _bench_swap(i: int, only_ask := false) -> bool:
+	var p := pack(); var o: Variant = p.bench[i]; if o == null or held == null or _from.kind == "shop": return false
+	if _from.kind == "bench":
+		if not only_ask: p.bench[_from.i] = o; p.bench[i] = held
+		return true
+	for n in 4:   # as near to where the other was as it will go
+		var q := {id = o.id, level = o.level, turns = (int(o.get("turns", 0)) + n) % 4}
+		for d in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i(-1, -1), Vector2i(1, 1)]:
+			if not p.fits(q, Vector2i(_from.x, _from.y) + d): continue
+			if not only_ask: p.place(q, Vector2i(_from.x, _from.y) + d); p.bench[i] = held
+			return true
+	return false
 func put_back() -> void:
 	if held == null or pack() == null: held = null; return
 	match _from.get("kind", ""):
@@ -170,13 +191,44 @@ func _string(a: Vector2, b: Vector2) -> void:
 	var p := PackedVector2Array(); for i in 13: var t := i / 12.; p.append((a.lerp(b, t) + Vector2.DOWN * 4. * sin(PI * t)).round())
 	draw_polyline(p, Look.ink(), 4.); draw_polyline(p, k("scarf", 1), 2.)
 	for q in [[a, "scarf"], [b, "gold"]]: draw_circle(q[0], 4., Look.ink()); draw_circle(q[0], 3., k(q[1], 1)); draw_rect(Rect2(q[0].round() - Vector2(1, 2), Vector2(2, 1)), k("pale", 2))
+## Everything on the screen that the one pointed at, or in the hand, does something for, or that does something for it: what touches it now, and what would if it did.
+func _find_links(me_: Dictionary) -> void:
+	_links.clear(); var p := pack(); var O := _origin(); var near := []; var held_there := {}
+	if held != null:
+		var w := _where(); if _over_pack() and p.fits(held, w): held_there = {id = held.id, level = held.level, turns = held.turns, x = w.x, y = w.y}; near = p.touching(held_there)
+	elif me_.has("x"): near = p.touching(me_)
+	var all_ := []
+	for t in p.things:
+		var lo := Vector2(99, 99); var hi := Vector2.ZERO; for c in p.cells_of(t): lo = lo.min(Vector2(c)); hi = hi.max(Vector2(c) + Vector2.ONE)
+		all_.append([t, Rect2(O + lo * C, (hi - lo) * C)])
+	for i in Pack.BENCH: if p.bench[i] != null and _spots.has("bench%d" % i): all_.append([p.bench[i], _spots["bench%d" % i]])
+	for i in p.offers.size(): if p.offers[i] != null and _spots.has("offer%d" % i): all_.append([p.offers[i], _spots["offer%d" % i]])
+	for q in all_:
+		if is_same(q[0], me_): continue
+		var out := Pack.helps(me_, q[0]); var into := Pack.helps(q[0], me_); if out == "" and into == "": continue
+		_links.append({t = q[0], r = q[1], out = out, into = into, now = near.any(func(o): return is_same(o, q[0]))})
+## A frame round each of them, in one colour for what is helped and another for what helps, whole if it's so already and broken if they'd have to touch; and everything else a little darker.
+func _show_links(me_: Dictionary) -> void:
+	_find_links(me_); var p := pack(); var O := _origin(); var shade := Color(Look.ink(), .62)
+	for t in p.things: if not is_same(t, me_) and not _links.any(func(l): return is_same(l.t, t)): for c in p.cells_of(t): draw_rect(Rect2(O + Vector2(c) * C, Vector2.ONE * C).grow(-1), shade)
+	for n in _spots:
+		if not (n.begins_with("offer") or n.begins_with("bench")): continue
+		var o: Variant = p.offers[int(n.substr(5))] if n.begins_with("offer") else p.bench[int(n.substr(5))]; if o != null and not is_same(o, me_) and not _links.any(func(l): return is_same(l.t, o)): draw_rect(_spots[n], shade)
+	for l in _links:
+		var c := k("gold", 2) if l.out != "" else k("glow2", 1); var r: Rect2 = l.r.grow(1. + float(fmod(_t, .6) < .3)); draw_rect(r.grow(1), Look.ink(), false, 1.)
+		if l.now: draw_rect(r, c, false, 2.)
+		else:
+			for e in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)]]: draw_dashed_line(e[0], e[1], Look.ink(), 4., 5.); draw_dashed_line(e[0], e[1], c, 2., 5.)
+	for l in _links:
+		var words: String = l.out if l.out != "" else l.into; var c := k("gold", 2) if l.out != "" else k("glow2", 1); var small := Px.fold(words, 12)[0] if Px.wide(words) > 80 else words; var at := Vector2(clampf(l.r.get_center().x, Px.wide(small) / 2. + 4., size.x - Px.wide(small) / 2. - 4.), l.r.end.y - 5. if l.r.position.x > 124. else l.r.position.y - 2.).round()
+		draw_rect(Rect2(at - Vector2(Px.wide(small) / 2. + 2, 1), Vector2(Px.wide(small) + 3, 7)), Look.ink()); Px.write(self, at, small, c, 1, 1)
 func _draw() -> void:
 	if pack() == null: return
 	var p := pack(); _spots.clear(); var O := _origin(); var ink := Look.ink(); var over: Variant = null; var W := size.x; var J := Vector2(sin(_t * 70.), cos(_t * 57.)) * _shake * 3.
 	for q in [[Rect2(7, 40, 122, 186), "scarf", 1.], [Rect2(O - Vector2.ONE * 5, Vector2(Pack.W, Pack.H) * C + Vector2.ONE * 10), "gold", -1.], [Rect2(W - 131., 40, 124, 154), "teal", 1.]]: var r: Rect2 = q[0]; var e := 4. + sin(_t * 1.7 + r.position.x) * 1.5; draw_colored_polygon(PackedVector2Array([r.position + Vector2(-3, -4 - e * q[2]) + J, Vector2(r.end.x + 5, r.position.y - 4 + e * q[2]) + J, r.end + Vector2(6, 6 + e * .5) + J, Vector2(r.position.x - 5, r.end.y + 5 - e * .5) + J]), k(q[1], 1))   # a sheet of coloured paper under every panel, not quite straight
 	var head := "What have you got on you" if game.phase == game.PACK else "Pack while you wait"; Cut.word(self, Vector2(roundf(W / 2. - (head.length() * 14. - head.count(" ") * 8.) / 2.), 11) + J, head, 2, 4., 1., floorf(_t * 4.) * .1 if game.flashes else 0., .0)
 	if game.ends > 0. and game.phase == game.PACK: Px.write(self, Vector2(W / 2., 24), "Round %d in %d seconds" % [game.round_number, maxi(0, ceili(game.ends - Net.now()))], k("bad", 1), 1, 1, ink)
-	else: Hands.line(self, Vector2(W / 2., 26), ("Round %d   {take} Take   {turn} Turn   {roll} New stock   {go} Go out" if Hands.pad else "Round %d   {take} Drag   {turn} Turn   Drop a thing on its twin") % game.round_number, k("pale", 1), 1, ink)
+	else: Hands.line(self, Vector2(W / 2., 26), ("Round %d   {take} Take   {turn} Turn   {roll} New stock   {go} Go out" if Hands.pad else "Round %d   {take} Drag   {turn} Turn   On its twin: better   On another: swap") % game.round_number, k("pale", 1), 1, ink)
 	# The counter
 	var sx := 7.; Px.panel(self, Rect2(sx, 40, 122, 186), ink, k("coral", 1)); Px.write(self, Vector2(sx + 5, 45), "The counter", k("coral", 2)); Px.write(self, Vector2(sx + 117, 45), "%dG" % p.gold, k("gold", 2) if not _pops.has("gold") else k("bad", 1), 1, 2)
 	for i in p.offers.size():
@@ -200,6 +252,12 @@ func _draw() -> void:
 	if held != null:
 		var w := _where(); var fits := p.fits(held, w); var twin: Variant = p.twin(held, hover)
 		if twin != null: for c in p.cells_of(twin): draw_rect(Rect2(O + Vector2(c) * C, Vector2.ONE * C).grow(-1), k("gold", 1))
+		elif not fits and _from.kind != "shop" and not p.swap_plan(held, w, _from).is_empty():   # they'd trade places: this goes here, and that goes there
+			for c in Items.cells(held.id, held.turns): draw_rect(Rect2(O + Vector2(c + w) * C, Vector2.ONE * C).grow(-1), k("teal", 1))
+			for s in p.swap_plan(held, w, _from):
+				if not s.has("x"): continue
+				for c in Items.cells(s.t.id, s.turns): draw_rect(Rect2(O + Vector2(c + Vector2i(s.x, s.y)) * C, Vector2.ONE * C).grow(-1), k("teal", 0))
+				draw_texture(Look.icon(s.t.id, 24, s.turns), (O + Vector2(s.x, s.y) * C).round() - Vector2(3, 3), Color(1, 1, 1, .55)); _string(O + (Vector2(p.cells_of(s.t)[0]) + Vector2.ONE * .5) * C, O + (Vector2(Items.cells(s.t.id, s.turns)[0] + Vector2i(s.x, s.y)) + Vector2.ONE * .5) * C)
 		else: for c in Items.cells(held.id, held.turns): var q := c + w; if q.x >= 0 and q.y >= 0 and q.x < Pack.W and q.y < Pack.H: draw_rect(Rect2(O + Vector2(q) * C, Vector2.ONE * C).grow(-1), k("teal", 1) if fits else k("bad", 0))
 	for t in p.things: for c in p.cells_of(t): draw_rect(Rect2(O + Vector2(c) * C, Vector2.ONE * C).grow(-1), _rare(t.id), false, 1)
 	for t in p.things: _item(t.id, O + Vector2(t.x, t.y) * C, t.turns, t.level); if held == null and hover in p.cells_of(t): over = t
@@ -209,14 +267,15 @@ func _draw() -> void:
 		for a in p.cells_of(q[0]): for b in p.cells_of(q[1]): var d := Vector2(a - b).length(); if d < best[0]: best = [d, Vector2(a), Vector2(b)]
 		_string(O + (best[1] + Vector2.ONE * .5) * C, O + (best[2] + Vector2.ONE * .5) * C)
 	if p.stitches: Hands.line(self, O + Vector2(Pack.W * C / 2., Pack.H * C - 3), "%d stitch%s   {take} on a +" % [p.stitches, "" if p.stitches == 1 else "es"], k("gold", 2), 1, ink)
-	# The bench, and where to sell
-	var by := O.y + Pack.H * C + 10
+	# What is set aside, and where to sell
+	var by := O.y + Pack.H * C + 17; var aside := p.bench.filter(func(o): return o != null).size(); Px.write(self, Vector2(O.x - 4, by - 8), "Set aside", k("gold", 2), 1, 0, ink); Px.write(self, Vector2(O.x + ROW * SHELF.x - 6, by - 8), "Not worn" if aside == 0 else "%d of %d" % [aside, Pack.BENCH], k("pale", 1), 1, 2, ink)
 	for i in Pack.BENCH:
-		var r := Rect2(O.x + i * 20 - 4, by, 18, 26); _spots["bench%d" % i] = r; Px.panel(self, r, ink, k("dark", 2) if not _in("bench%d" % i) else k("gold", 1))
+		var r := Rect2(O.x + (i % ROW) * SHELF.x - 4, by + (i / ROW) * SHELF.y, SHELF.x - 2, SHELF.y - 2); _spots["bench%d" % i] = r; Px.panel(self, r, ink, (k("teal", 2) if held != null and (p.bench[i] == null or _bench_swap(i, true)) else k("dark", 2)) if not _in("bench%d" % i) else k("gold", 1))
 		if p.bench[i] != null:
-			var o: Dictionary = p.bench[i]; var t := Look.icon(o.id, 10); var z := minf(1., minf(18. / (t.get_width() - 4.), 26. / (t.get_height() - 4.))); var s := t.get_size() * z; draw_texture_rect(t, Rect2((r.get_center() - s / 2.).round(), s.round()), false); for j in o.level - 1: _star(r.position + Vector2(14 - j * 7, 4), 3.)
+			var o: Dictionary = p.bench[i]; var t := Look.icon(o.id, 10); if t.get_height() > t.get_width() * 1.3: t = Look.icon(o.id, 10, 1)   # long things lie down
+			var z := minf(1., minf((SHELF.x - 2.) / (t.get_width() - 4.), (SHELF.y - 2.) / (t.get_height() - 4.))); var s := t.get_size() * z; draw_texture_rect(t, Rect2((r.get_center() - s / 2.).round(), s.round()), false); for j in o.level - 1: _star(r.position + Vector2(17 - j * 7, 4), 3.)
 			if _in("bench%d" % i): over = o
-	var selling: bool = held != null and _from.kind != "shop"; _spots.sell = Rect2(O.x + Pack.BENCH * 20 - 3, by, 39, 26); Px.panel(self, _spots.sell, k("coral", 1) if selling and _in("sell") else k("coral", 0), k("coral", 1)); Px.write(self, _spots.sell.get_center() - Vector2(0, 2), "+%dG" % Items.worth(held.id, held.level) if selling else "Sell", k("pale", 2), 1, 1)
+	var selling: bool = held != null and _from.kind != "shop"; _spots.sell = Rect2(O.x + ROW * SHELF.x - 1, by, 35, SHELF.y * 2. - 2.); Px.panel(self, _spots.sell, k("coral", 1) if selling and _in("sell") else k("coral", 0), k("coral", 1)); Px.write(self, _spots.sell.get_center() - Vector2(0, 2), "+%dG" % Items.worth(held.id, held.level) if selling else "Sell", k("pale", 2), 1, 1)
 	# What it adds up to
 	var rx := W - 131.; Px.panel(self, Rect2(rx, 40, 124, 106), ink, k("glow2", 0)); Px.write(self, Vector2(rx + 5, 45), "What we know", k("glow2", 1)); var s := p.stats(); var y := 56.; var rows := [["Health", "%d" % roundi(s.hp)]]
 	for i in s.swords.size(): rows.append([Items.ALL[s.swords[i].id].name if s.swords[i].id != "" else "Fists", "%d/s" % roundi(s.swords[i].dmg / s.swords[i].time * (1. + s.swords[i].crit)) if i == 0 else "flies %d" % roundi(s.swords[i].dmg * .6)])
@@ -238,12 +297,25 @@ func _draw() -> void:
 	if ready_on and game.phase == game.PACK:
 		draw_rect(Rect2(O - Vector2.ONE * 5, Vector2(Pack.W, Pack.H) * C + Vector2.ONE * 10), Color(ink, .6)); var z := 1. + maxf(0., 1. - _stamp * 9.) * 2.5; draw_set_transform(O + Vector2(Pack.W, Pack.H) * C / 2. - Vector2(0, 6), -.16, Vector2.ONE * z); draw_rect(Rect2(-62, -17, 124, 32), k("scarf", 1), false, 4.); Px.write(self, Vector2(0, -8), "Packed", k("scarf", 1), 3, 1); draw_set_transform(Vector2.ZERO)
 		Px.write(self, O + Vector2(Pack.W, Pack.H) * C / 2. + Vector2(0, 10), "Waiting for the others", k("pale", 2), 1, 1, ink)
-	if held != null: _item(held.id, _mouse - _grab, held.turns, held.level)
-	elif over != null: _card(over)
+	if held != null: _show_links(held); _item(held.id, _mouse - _grab, held.turns, held.level)
+	elif over != null: _show_links(over); _card(over)
 	if Hands.pad: for q in [[ink, 0.], [k("pale", 2), 1.]]: var i: float = q[1]; draw_colored_polygon(PackedVector2Array([_mouse + Vector2(i, i * 2.4), _mouse + Vector2(12 - i * 2.4, 10 - i * .6), _mouse + Vector2(6, 10 - i * .6), _mouse + Vector2(i, 15 - i * 2.4)]), q[0])
 	_scraps.draw(self)
+## Where the card hides least of what it's about.
+func _aside(at: Vector2, s: Vector2) -> Vector2:
+	var best := INF; var out := at
+	for q in [at, Vector2(_mouse.x - s.x - 10, at.y), Vector2(at.x, _mouse.y - s.y - 8), Vector2(_mouse.x - s.x - 10, _mouse.y - s.y - 8), Vector2(size.x - s.x - 4, 40), Vector2(size.x - s.x - 4, size.y - s.y - 4), Vector2(4, 40)]:
+		var c := Vector2(clampf(q.x, 4, size.x - s.x - 4), clampf(q.y, 4, size.y - s.y - 4)).round(); var r := Rect2(c, s); var cost := c.distance_to(at) * .05 + (400. if r.grow(2).has_point(_mouse) else 0.)
+		for l in _links: cost += r.intersection(l.r).get_area() / maxf(1., l.r.get_area()) * (30. if l.now else 14.)
+		if cost < best - .01: best = cost; out = c
+	return out
 func _card(o: Dictionary) -> void:
 	var lvl: int = o.get("level", 1); var lines := PackedStringArray(); for l in Items.describe(o.id, lvl): lines.append_array(Px.fold(l, 30))
-	var s := Vector2(196, 27 + lines.size() * 8); var at := (_mouse + Vector2(10, 6)).round(); if at.x + s.x > size.x - 4: at.x = _mouse.x - s.x - 8
-	at = Vector2(clampf(at.x, 4, size.x - s.x - 4), clampf(at.y, 4, size.y - s.y - 4)).round(); Px.panel(self, Rect2(at, s), Look.ink(), _rare(o.id)); Px.write(self, at + Vector2(6, 6), Items.ALL[o.id].name, k("pale", 2)); for i in lvl - 1: _star(at + Vector2(s.x - 8 - i * 9, 8), 4.)
+	var now := _links.filter(func(l): return l.now).map(func(l): return Items.ALL[l.t.id].name); var could := _links.filter(func(l): return not l.now).size(); var more := []
+	if not now.is_empty(): more.append(["With %s" % ", ".join(now), k("gold", 2)])
+	if could: more.append(["%d more here if they touched" % could, k("glow2", 1)])
+	var tail := []; for q in more: for l in Px.fold(q[0], 30): tail.append([l, q[1]])
+	var s := Vector2(196, 27 + (lines.size() + tail.size()) * 8); var at := (_mouse + Vector2(10, 6)).round(); if at.x + s.x > size.x - 4: at.x = _mouse.x - s.x - 8
+	at = Vector2(clampf(at.x, 4, size.x - s.x - 4), clampf(at.y, 4, size.y - s.y - 4)).round(); at = _aside(at, s); Px.panel(self, Rect2(at, s), Look.ink(), _rare(o.id)); Px.write(self, at + Vector2(6, 6), Items.ALL[o.id].name, k("pale", 2)); for i in lvl - 1: _star(at + Vector2(s.x - 8 - i * 9, 8), 4.)
 	Px.write(self, at + Vector2(6, 14), "%s %s" % [Items.RARITY[Items.ALL[o.id].rare], Items.ALL[o.id].tags[0]], _rare(o.id)); for i in lines.size(): Px.write(self, at + Vector2(6, 25 + i * 8), lines[i], k("pale", 1))
+	for i in tail.size(): Px.write(self, at + Vector2(6, 25 + (lines.size() + i) * 8), tail[i][0], tail[i][1])

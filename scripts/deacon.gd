@@ -18,6 +18,7 @@ var taken := {}            # machine -> whoever else is at it
 var on: Machine            # what I play, but for the big one
 var progress: Progress
 var upper: Upper
+var loft: Loft
 var roo := Roo.new()       # the real thing, on the host's copy
 var tube: Tube
 var move := Vector2.ZERO
@@ -52,21 +53,26 @@ var _rng := RandomNumberGenerator.new()
 
 ## This room and the one behind it, whose machines come after the ones in here (upper.gd).
 static func _all() -> Dictionary:
-	var a: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://deacon.json")); var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://upper.json")); a.cabs.append_array(b.cabs); a.lamps.append_array(b.lamps); return a
+	var a: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://deacon.json")); var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://upper.json")); var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://loft.json")); for q in [b, c]: a.cabs.append_array(q.cabs); a.lamps.append_array(q.lamps)
+	return a
 static func index(id: String) -> int: return D.cabs.find_custom(func(c): return c.id == id)
 static func at3(u: float, w: float, y: float) -> Vector3: return Arena.under_world(Vector2(u, w), y)
 static func v3(a: Array) -> Vector3: return at3(a[0], a[1], a[2])
 ## Under its roof.
-static func inside(p: Vector3, more := 0.) -> bool: var l := Arena.under_local(p); return l.x > D.den[0] - more and l.x < D.den[1] + more and l.y > D.den[2] - more and l.y < D.den[3] + more and p.y > D.floor - 1. and p.y < D.ceil
+static func inside(p: Vector3, more := 0.) -> bool:
+	if p.y <= D.floor - 1. or p.y >= D.ceil: return false
+	var l := Arena.under_local(p); return [D.den, D.loft].any(func(r): return l.x > r[0] - more and l.x < r[1] + more and l.y > r[2] - more and l.y < r[3] + more)
+## Which room: 0 for none, 1 the first, 2 the Upper Room, 3 the Choir Loft. Each has a door to the one before it, and to no other.
+static func room_of(p: Vector3) -> int:
+	if not inside(p): return 0
+	var l := Arena.under_local(p); return 3 if l.x > D.loft[0] - .3 and l.y > D.loft[2] - .3 else 2 if l.y > D.door[2] else 1
 static func wears() -> bool: return it != null and it.game.me() != null and inside(it.game.me().position) and it.game.phase in [it.game.FIGHT, it.game.PAY]
 static func tidy() -> void: it = null
 ## The way in and out for what flies, which would sit on the roof otherwise: by the door, like everybody else.
 static func fly(p: Vector3, there: Vector3) -> Vector3:
-	var a := inside(p); var b := inside(there); var a2: bool = a and Arena.under_local(p).y > D.door[2]; var b2: bool = b and Arena.under_local(there).y > D.door[2]; if a == b and a2 == b2: return there
-	if a2 or b2 and a:   # to or from the room behind, by its doorway
-		var q := Arena.under_local(p); var o := 1. if a2 else -1.; var by := absf(q.x - D.door[0]) < .7 and absf(q.y - D.door[2]) < 2.6; return at3(D.door[0], D.door[2] + o * (-2.4 if by else 1.6), D.floor + 1.4)
-	var l := Arena.under_local(p); var door := Vector2(D.den[1], 64.5); var near_ := absf(l.y - door.y) < 1.1 and absf(l.x - door.x) < 3.2
-	return at3(door.x + (-2.6 if b else 2.6), door.y, D.floor + 1.5) if near_ else at3(door.x + (2.2 if b else -2.2), door.y, D.floor + 1.5)
+	var a := room_of(p); var b := room_of(there); if a == b: return there
+	var on := a if b > a else a - 1; var door: Array = [[D.den[1], 64.5, 1., 0.], [D.door[0], D.door[2], 0., -1.], [D.loft_door[2], D.loft_door[0], -1., 0.]][on]; var q := Arena.under_local(p) - Vector2(door[0], door[1]); var out := Vector2(door[2], door[3])   # out: the way back, through the door between room on and the next
+	var through_ := absf(q.dot(out.orthogonal())) < .9 and absf(q.dot(out)) < 3.; var goal := Vector2(door[0], door[1]) + out * ((-2.6 if through_ else 2.) if b > a else (2.6 if through_ else -2.)); return at3(goal.x, goal.y, D.floor + 1.45)
 ## Whether most of those who are in Thursday are in here, since the luggage comes out where they are.
 static func crowded() -> bool:
 	if it == null: return false
@@ -90,7 +96,7 @@ func setup(a: Arena) -> void:
 	# The big machine's screen
 	_glass = SubViewport.new(); _glass.size = Vector2i(320, 200); _glass.render_target_update_mode = SubViewport.UPDATE_DISABLED; _glass.disable_3d = true; _glass.msaa_2d = Viewport.MSAA_DISABLED; add_child(_glass); tube = Tube.new(); _glass.add_child(tube)
 	var c := cab("roo"); var up := Vector3.UP.rotated(Arena.under_world(Vector2(1, 0), 0.).normalized(), -deg_to_rad(c.tilt)); var right := Arena.under_world(Vector2(1, 0), 0.).normalized(); var q := QuadMesh.new(); q.size = Vector2(c.size[0], c.size[1]); _screen = MeshInstance3D.new(); _screen.mesh = q; var m := ShaderMaterial.new(); m.shader = load("res://shaders/tv.gdshader"); m.render_priority = -10; m.set_shader_parameter("view", _glass.get_texture()); _screen.material_override = m; _screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _screen.transform = Transform3D(Basis(right, up, right.cross(up)), v3(c.screen)); add_child(_screen)
-	_demo._rng.seed = 7; progress = Progress.new(); add_child(progress); progress.setup(self); upper = Upper.new(); add_child(upper); upper.setup(self)
+	_demo._rng.seed = 7; progress = Progress.new(); add_child(progress); progress.setup(self); upper = Upper.new(); add_child(upper); upper.setup(self); loft = Loft.new(); add_child(loft); loft.setup(self)
 ## Whether anybody is at that one, here or elsewhere.
 func at_it(id: String) -> bool: return playing >= 0 and D.cabs[playing].id == id or taken.keys().any(func(i): return D.cabs[i].id == id)
 static func cab(id: String) -> Dictionary:
@@ -129,7 +135,7 @@ func start(i: int) -> void:
 		"claw": on = Claws.new(self, c)
 		"pilgrim": on = Pilgrim.new(self, c)
 		"shop": on = Shop.new(self, c)
-		_: on = upper.stalls[c.id]; on.begin()
+		_: on = upper.stalls[c.id] if upper.stalls.has(c.id) else loft.stalls[c.id]; on.begin()
 	h.position = at3(l.x, l.y, D.floor + .04); h.reset_physics_interpolation(); var d := Arena.under_world(Vector2(c.look[0], c.look[1]), 0.); h.look = atan2(-d.x, -d.z); h.yaw = h.look; game.yaw = h.look; game.pitch = -.1
 	if c.id == "roo": game._tune()
 func leave() -> void:
@@ -144,6 +150,10 @@ func win(n: int, why := "") -> void:
 ## Keys and buttons, while I'm at one.
 func press(e: InputEvent) -> void:
 	if e is InputEventMouseMotion: point = (point + e.screen_relative * .006 * game.sensitivity).clamp(Vector2(-1, -1), Vector2(1, 1)); by_mouse = by_mouse or e.screen_relative.length() > 1.5; return
+	if on is Loft.Instrument:   # F and E are notes there, so only Esc is the way out
+		if Hands.hit(e, "pause"): leave()
+		elif _since > .35 or not e.is_pressed(): on.key(e)
+		return
 	if Hands.hit(e, "use") or Hands.hit(e, "pause"): leave(); return
 	if _since < .35: return
 	if on:
@@ -524,7 +534,8 @@ func paint(on_: CanvasItem, hud: Hud, h: Hero) -> void:
 		if h != null and inside(h.position) and tickets > 0: Px.write(on_, Vector2(S.x - 8, 54), "%d tickets" % tickets, hud.c("gold", 2), 1, 2, Look.ink())
 		if i < 0: return
 		if D.cabs[i].id == "band" and _show >= 0.: return
-		var id: String = D.cabs[i].id; var words: String = "{use} " + NAMES.get(id, Upper.NAMES.get(id, "")); upper.paint_near(on_, hud, id); var q := Vector2(S.x / 2., S.y - 62).round(); var w := Hands.long(words); Px.panel(on_, Rect2((q - Vector2(w / 2. + 6, 5)).round(), Vector2(w + 12, 16)), Look.ink(), hud.c("gold", 2)); Hands.line(on_, q, words, hud.c("pale", 2), 1); return
+		var id: String = D.cabs[i].id; var words: String = "{use} " + NAMES.get(id, Upper.NAMES.get(id, Loft.NAMES.get(id, ""))); if Upper.NAMES.has(id): upper.paint_near(on_, hud, id)
+		var q := Vector2(S.x / 2., S.y - 62).round(); var w := Hands.long(words); Px.panel(on_, Rect2((q - Vector2(w / 2. + 6, 5)).round(), Vector2(w + 12, 16)), Look.ink(), hud.c("gold", 2)); Hands.line(on_, q, words, hud.c("pale", 2), 1); return
 	if on: on.paint(on_, hud); return
 	# The big one takes the whole picture, with as much of its cabinet round it as there's room for
 	var k := smoothstep(.75, 1.05, _since); if k <= 0.: return

@@ -28,7 +28,7 @@ func _ready() -> void:
 	axis(JOY_AXIS_LEFT_Y, 1.); await wait(.06); axis(JOY_AXIS_LEFT_Y, 0.); await wait(.05); check("the stick steps through a menu too, once a push", Hands.pad and on("join_page"), m.items[m.at].id); await wait(.4)
 	slide_mouse(6.); check("a mouse that's nudged doesn't take over", Hands.pad); await wait(.1); slide_mouse(20.); slide_mouse(20.); check("one that's moved does", not Hands.pad)
 	check("PlayStation, Nintendo and Xbox are told apart", Hands.brand_of("PS5 Controller") == "play" and Hands.brand_of("Sony DualSense") == "play" and Hands.brand_of("Nintendo Switch Pro Controller") == "switch" and Hands.brand_of("Xbox Series X Controller") == "xbox" and Hands.brand_of("Generic USB Gamepad") == "xbox")
-	await to("name"); await tap(A); check("A opens a field", m.typing); while Net.player.length() > 0: await tap(JOY_BUTTON_DPAD_LEFT, .02)
+	await to("name"); await tap(A); check("A opens a field", m.typing); while Net.player.length() > 0: await tap(JOY_BUTTON_X, .02)
 	for n in 2: await tap(JOY_BUTTON_DPAD_DOWN)
 	await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_UP); await photo("2_name"); check("and the cross spells", Net.player == "B'" or Net.player.length() == 2, Net.player); await tap(A); check("A is done with it", not m.typing); Net.player = name_was; Net.keep_player()
 	await to("options"); await tap(A); await wait(.8); check("options", m.page == "options"); var s := Sfx.sound; await tap(JOY_BUTTON_DPAD_LEFT); check("left turns it down", Sfx.sound < s or s == 0.); Sfx.sound = s; Sfx.keep(); await to("mouse"); check("its own speed for the stick", m.items[m.at].text == "Stick")

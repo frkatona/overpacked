@@ -11,7 +11,8 @@ func _roo() -> void:
 		while t < 900. and r.mode != Roo.END:
 			t += 1. / 60.; n += 1
 			if r.stage * 10 + r.wave != last: last = r.stage * 10 + r.wave; stages.append("%d.%d %.0fs" % [r.stage + 1, r.wave + 1, t])
-			if r.mode == Roo.OVER and r.clock > 1.2: lost += 1; for a in r.pals.values(): r.press(a.peer, Vector2.ZERO, true, false, false)
+			if r.mode == Roo.OVER and r.clock > 1.2:
+				lost += 1; for a in r.pals.values(): r.press(a.peer, Vector2.ZERO, true, false, false)
 			elif r.mode == Roo.PLAY: for a in r.pals.values(): r.by_itself(a, t)
 			r.step(1. / 60.)
 			if n in [36000, 36060]: print("UNDER      ", many, " cam ", r.cam, " locked ", r.locked, " to come ", r.to_come, " foes ", r.foes.map(func(f): return [f.k, f.state, snappedf(f.clock, .1), f.hp, int(f.x), int(f.y), int(f.z), snappedf(f.vz, 1.), snappedf(f.wait, .1)]), " pals ", r.pals.values().map(func(a): return [a.state, int(a.x), int(a.y), int(a.z), a.hp, a.lives]))
@@ -120,7 +121,7 @@ func _rules() -> void:
 	# a round's luggage comes out in here if this is where you are
 	put(F(-76., 64.5, .05)); hold(); await secs(.2); var from := range(8).map(func(i): return Town.mouth_at(Town.mouth(i, 2)).what); check("the luggage comes out where you are", from.all(func(w): return w in ["pit", "kitchen", "lot"]), from); put(G(-30., 60.)); hold(); await secs(.2); from = range(8).map(func(i): return Town.mouth_at(Town.mouth(i, 2)).what); check("and out in the street if you're there", not from.any(func(w): return w in ["pit", "kitchen", "lot"]), from); through = true
 func _find() -> void:
-	for q in [["snapcase", F(-89., 74.6, .05), F(-74., 58., .05)], ["trunk", F(-87.4, 53.4, .05), F(-74., 71., .05)], ["wardrobe", G(-64., 80.), F(-79., 58.6, .05)], ["snapcase", G(-30., 62.), F(-83., 57.4, .05)], ["duffel", F(-87.4, 77., .05), F(-72., 60., .05)], ["snapcase", F(-74., 58., .05), F(-89., 59., 1.)], ["hatbox", G(-62., 64., 2.), F(-84., 58., .05)]]:
+	for q in [["snapcase", F(-89., 74.6, .05), F(-74., 58., .05)], ["trunk", F(-87.4, 53.4, .05), F(-74., 71., .05)], ["wardrobe", G(-62., 67.), F(-79., 58.6, .05)], ["snapcase", G(-30., 62.), F(-83., 57.4, .05)], ["duffel", F(-87.4, 77., .05), F(-72., 60., .05)], ["snapcase", F(-74., 58., .05), F(-89., 59., 1.)], ["hatbox", G(-62., 64., 2.), F(-84., 58., .05)]]:
 		put(q[2] + Vector3.UP * .05); hold(); var r := await chase(q[0], q[1], {duffel = 12.6, wardrobe = 5.2, hatbox = 5.6}.get(q[0], 3.6), 40.); check("%s finds its way from %s to %s" % [q[0], Town.local(q[1]).round(), Town.local(q[2]).round()], r[0] and r[2], r[1])
 	through = true
 ## Three copies at one machine:  --fun=crew on each, with --round=7 on the host.
@@ -141,7 +142,7 @@ func _crew() -> void:
 	await secs(1.2); check("somebody has a hat on, and everybody sees it", g.heroes.values().filter(func(o): return o.hat).size() == 1); await secs(1.5); d.leave(); await secs(1.); check("nobody's left at it", g.heroes.values().all(func(o): return o.playing < 0)); if Net.is_host(): check("and it's a title again", d.roo.pals.is_empty() and d.roo.mode == Roo.TITLE, [d.roo.pals.size(), d.roo.mode])
 	await secs(1.5); through = true
 func _cost() -> void:
-	clear(); var d := dea(); for q in [["the yard", Vector3(9., .05, 9.), 0.], ["Sunday", Line.centre(Line.zone("SUN")) + Vector3.UP * .1, 0.], ["the street", G(-30., 60.), Town.facing(2)], ["the lot", G(-60., 66.), Town.facing(1) + PI], ["inside", F(-72., 64.5, .05), Town.facing(1) + PI], ["at the machine", F(-80.6, 53.4, .05), 0.], ["in the upper room", F(-78., 80., .05), Town.facing(1) + PI / 2.], ["at the coin pusher", F(-84.5, 82., .05), Town.facing(1) - PI / 2.], ["by the long slope", F(-77.6, 73.2, .05), atan2(-Progress.ex().x, -Progress.ex().z) - .25]]:
+	clear(); var d := dea(); for q in [["the yard", Vector3(9., .05, 9.), 0.], ["Sunday", Line.centre(Line.zone("SUN")) + Vector3.UP * .1, 0.], ["the street", G(-30., 60.), Town.facing(2)], ["the lot", G(-60., 66.), Town.facing(1) + PI], ["inside", F(-72., 64.5, .05), Town.facing(1) + PI], ["at the machine", F(-80.6, 53.4, .05), 0.], ["in the upper room", F(-78., 80., .05), Town.facing(1) + PI / 2.], ["at the coin pusher", F(-84.5, 82., .05), Town.facing(1) - PI / 2.], ["in the choir loft", F(-68., 82.5, .05), Town.facing(1)], ["by the long slope", F(-77.6, 73.2, .05), atan2(-Progress.ex().x, -Progress.ex().z) - .25]]:
 		put(q[1], q[2]); g.yaw = q[2]; h.look = q[2]; hold(); await secs(1.4); var n := 0; var t := Time.get_ticks_usec(); while Time.get_ticks_usec() - t < 1500000: hold(); await get_tree().process_frame; n += 1
 		print("UNDER       %s: %d a second, %d pieces; upper %.2f, progress %.2f, deacon %.2f, line %.2f, train %.2f, thursday %.2f, town %.2f ms" % [q[0], int(n / 1.5), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _took(20, func(): d.upper._process(.016)), _took(20, func(): d.progress._process(.0001)), _took(20, func(): d._process(.016)), _took(20, func(): g.arena.line._process(.016)), _took(20, func(): g.arena.train._process(.016)), _took(20, func(): g.arena.thursday._process(.016)), _took(20, func(): g.arena.town._process(.016))])
 	through = true
@@ -234,7 +235,8 @@ func _pilgrim() -> void:
 	n += 1; await shot("%02d_after" % n); d.leave(); through = true
 ## Three copies, and one of them plays the long one while the others look on:  --fun=watch
 func _watch() -> void:
-	var d := dea(); var p := d.progress; var seat: int = g.seats[Net.id()].seat; p._alone = 1e9; if seat == 0: stand("pilgrim")
+	var d := dea(); var p := d.progress; var seat: int = g.seats[Net.id()].seat; p._alone = 1e9
+	if seat == 0: stand("pilgrim")
 	else: put(F(-77. + seat, 70. + seat, .05), 0.)
 	hold(); await secs(1.5); var been := []; var end := ""; if seat == 0: d.use(h)
 	await secs(1.2); check("everybody sees that it's taken", d.at_it("pilgrim"))
@@ -428,3 +430,124 @@ func _film3() -> void:
 		for i in 5: u.best[Upper.ROWS[i]] = 9000 + i * 111
 		u._light(); stand("roll"); await secs(.3); d.use(h); await _watch_(2.2); d.on.hit(); await _watch_(.8); d.leave(); g.yaw += PI; h.look = g.yaw; h.yaw = g.yaw; await _watch_(2.4)
 	print("FILM ends ", Engine.get_frames_drawn()); through = true
+
+## Whether the dots stay where they are when one walks past:  --fun=dots --dir=...   Points on a wall and a floor are looked up in pictures taken from places a little apart.
+func _dots() -> void:
+	clear(); g.monsters.clear(); g.hud.visible = false; h.visible = false; var shots := [["wall", F(-84., 66., 1.7), F(-78., 78.4, 2.), 60., "J"], ["yard", Vector3(9., 3., 12.), Vector3(-6., .5, -4.), 66., "A"], ["street", T(-49., 64.4, -3.4), T(-68., 63., -2.6), 66., "T"]]
+	for way_ in [0, 1]:
+		Look.picture.set_shader_parameter("stuck", 2 if way_ else 0); var name_ := "stuck" if way_ else "screen"
+		for q in shots: Look.picture.set_shader_parameter("stuck", way_); await inn(q[1], q[2], "%s_%s" % [q[0], name_], q[3], q[4])
+	Look.picture.set_shader_parameter("stuck", 2); for q in shots: await inn(q[1], q[2], "%s_x" % q[0], q[3], q[4])
+	for q in shots: Look.picture.set_shader_parameter("stuck", 1); for i in 3: await inn(q[1] + (q[2] - q[1]).cross(Vector3.UP).normalized() * .11 * i + (q[2] - q[1]).normalized() * .5 * i, q[2] + (q[2] - q[1]).cross(Vector3.UP).normalized() * .11 * i, "%s_step%d" % [q[0], i], q[3], q[4])
+	# the same points of the floor, seen from places a little apart: does each keep the dot it had?
+	for how in [3, 2]:
+		Look.picture.set_shader_parameter("stuck", how); var seen := []
+		for q in [Vector2(0, 0), Vector2(.05, 0), Vector2(.23, .1), Vector2(.4, .6)]:
+			var eye_ := F(-73. + q.x, 57. + q.y, 1.6); var goal := F(-76.5 + q.x, 57. + q.y, 0.); var name_ := "floor_%d_%d" % [how, seen.size()]; await inn(eye_, goal, name_, 60.); var im := Image.load_from_file(str(Net.args.dir) + "/" + name_ + ".png"); var size_ := Vector2(im.get_size()); var B := Basis.looking_at(goal - eye_, Vector3.UP); var deep := size_.y * .5 / tan(deg_to_rad(30.)); var row := []
+			for i in 3000: var p := F(-76.2 + fposmod(i * .61803, 1.) * 1.6, 56.3 + fposmod(i * .4142, 1.) * 1.4, 0.); var v := B.inverse() * (p - eye_); var at := size_ / 2. + Vector2(v.x, -v.y) / -v.z * deep; row.append(im.get_pixelv(Vector2i(at).clamp(Vector2i.ZERO, im.get_size() - Vector2i.ONE)).get_luminance())
+			seen.append(row)
+		var out := []
+		for j in [1, 2, 3]:
+			var a: Array = seen[0]; var b: Array = seen[j]; var ma: float = a.reduce(func(x, y): return x + y, 0.) / a.size(); var mb: float = b.reduce(func(x, y): return x + y, 0.) / b.size(); var ab := 0.; var aa := 0.; var bb := 0.
+			for i in a.size(): ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2
+			out.append(snappedf(ab / sqrt(maxf(1e-9, aa * bb)), .01))
+		print("UNDER       %s: how alike the dots on the floor are after 5 cm, 25 cm, 70 cm: %s" % ["on the screen" if how == 3 else "on the things", out])
+		if how == 2: check("the dots stay where they are", out[0] > .6 and out[1] > .5, out)
+	Look.picture.set_shader_parameter("stuck", 1); through = true
+
+# The Choir Loft --------------------------------------------------------------------------------------------------------------------------------
+func lof() -> Loft: return dea().loft
+## The room and each instrument as it's played, in pictures:  --fun=loft --dir=...
+func _loft() -> void:
+	clear(); g.hud._lines.clear(); var d := dea(); d._told = {"in": true, "upper": true, "loft": true, "kitchen": true}; put(F(-68., 82.5, .06), 0.); hold(); await secs(1.)
+	for q in {a_door = [F(-75., 82.9, 2.), F(-69.7, 82.5, 2.2), 66.], b_in = [F(-69., 82.4, 2.1), F(-59., 88., 1.6), 82.], c_back = [F(-58.6, 92.4, 2.4), F(-69., 83., 1.4), 82.]}.values(): await inn(q[0], q[1], "0_%d" % int(absf(q[0].x) * 10.), q[2])
+	await inn(T(-60., 70., -2.6), T(-65., 80., -2.), "0_outside", 74., "T"); var l := lof()
+	for id in ["hens", "tail", "drums", "line", "hotel", "angel"]:
+		stand(id); await secs(.3); d.use(h); await secs(1.); var on: Loft.Instrument = d.on
+		match id:
+			"hens": for p in [60, 64, 67, 72]: l.play(Loft.HENS, true, p)
+			"tail": d.point = Vector2(.4, -.4); on.down("t", Loft.TAIL, 70.)
+			"drums": for i in [0, 3, 6]: l.play(Loft.DRUMS, true, i)
+			"line": for i in 7: l.play(Loft.LINE, true, on.notes()[i])
+		await secs(.12 if id != "angel" else .4); await shot("1_%s" % id); for p in [60, 64, 67, 72]: l.play(Loft.HENS, false, p)
+		if id == "angel": l.set_(4, on.first_bar()); await secs(.5); await shot("2_angel_writes"); l.set_(5, 0)
+		elif not on.tune().is_empty(): on._begin_lesson(); await until(func(): hold(); return l.beat() > on.lesson + 1.2, 9.); await shot("2_%s_sheet" % id)
+		d.leave(); await secs(.2)
+	through = true
+## Getting in, for people and luggage:  --fun=stairs
+func _stairs() -> void:
+	clear(); g.monsters.clear(); var d := dea(); put(F(-73., 82.5, .06), 0.); hold(); check("you can walk in from the Upper Room", await run_to(Vector2(-66.6, 82.5), .8, 8.), Town.local(h.position)); await secs(.3); check("it's quiet in there, for once", Sfx._now == "", Sfx._now); check("and out again", await run_to(Vector2(-73., 82.5), .8, 8.)); await secs(.3); check("where the tune goes on", Sfx._now == "tune_upper", Sfx._now)
+	for q in [[-69., 80.4], [-58.4, 80.6], [-58.4, 93.], [-68.6, 92.8], [-69.85, 82.5]]: put(F(q[0], q[1], .1)); hold(); await secs(.3); check("the floor holds at %s" % [q], absf(h.position.y - Deacon.D.floor) < .15 and Deacon.room_of(h.position) == 3, [h.position.y, Deacon.room_of(h.position)])
+	for c in Loft.D.cabs: stand(c.id); await secs(.2); check("%s is in reach" % c.id, d.near(h) >= 0 and Deacon.D.cabs[d.near(h)].id == c.id)
+	for q in [["snapcase", F(-74., 60., .05), F(-64., 88., .05)], ["trunk", F(-80., 70., .05), F(-64., 87., .05)], ["hatbox", F(-74., 60., 2.), F(-64., 86., .05)], ["hatbox", F(-64., 86., 2.), F(-74., 60., .05)], ["snapcase", G(-62., 71.), F(-64., 88., .05)]]:
+		put(q[2]); hold(); var r := await chase(q[0], q[1], {hatbox = 5.6}.get(q[0], 3.8), 45.); check("%s finds its way from %s" % [q[0], Town.local(q[1]).round()], r[0] and r[2], r[1])
+	through = true
+## With real keys and a real mouse:  --fun=music
+func _music() -> void:
+	clear(); g.monsters.clear(); var d := dea(); var l := lof(); put(F(-64., 86., .06), 0.); hold(); await secs(.5); l.pegs.fill(0)
+	stand("hens"); await secs(.3); await tap_(KEY_F); await secs(.6); var hens: Loft.Hens = d.on; var from := l.log_.size(); for k in [KEY_A, KEY_D, KEY_G]: kk(k)
+	await secs(.2); check("three keys, three hens: C, E and G", l.sounding(Loft.HENS).map(func(p): return int(p)) == [60, 64, 67], l.sounding(Loft.HENS)); kk(KEY_F); await secs(.1); check("F is a note here, and not the way out", d.playing >= 0 and 65. in l.sounding(Loft.HENS)); for k in [KEY_A, KEY_D, KEY_G, KEY_F]: kk(k, false)
+	await secs(.3); check("they stop when they're let go", l.sounding(Loft.HENS).is_empty()); kk(KEY_SPACE); await tap_(KEY_K); await secs(.2); check("the foot holds them", l.sounding(Loft.HENS) == [72.], l.sounding(Loft.HENS)); kk(KEY_SPACE, false); await secs(.2); check("until it's lifted", l.sounding(Loft.HENS).is_empty()); await tap_(KEY_X); await tap_(KEY_W); check("an octave up", l.log_[-2][3] == 73. or l.log_[-1][3] == 73., l.log_[-1]); await tap_(KEY_Z)
+	hens._begin_lesson(); hens._begin_lesson(); await tap_(KEY_ENTER); check("Enter brings the hymn sheet", hens.lesson > 0.); var had := d.tickets
+	for n in Loft.JOYFUL: await until(func(): hold(); return l.beat() >= hens.lesson + n[0] - .02, 12.); hens.down("x", Loft.HENS, n[1]); hens.up_("x")
+	await until(func(): hold(); return hens.lesson < 0., 6.); check("played as it's written, it's worth something", d.tickets >= had + 24, [d.tickets - had, hens.done]); await tap_(KEY_ESCAPE); check("Esc is the way out", d.playing < 0 and not g.paused)
+	stand("drums"); await tap_(KEY_F); await secs(.6); from = l.log_.size(); for k in [KEY_A, KEY_S, KEY_K]: await tap_(k)
+	check("luggage, struck", l.log_.slice(from).map(func(q): return int(q[3])) == [0, 1, 7], l.log_.slice(from)); await tap_(KEY_ESCAPE)
+	stand("line"); await tap_(KEY_F); await secs(.6); var line: Loft.Lines = d.on; await tap_(KEY_5); check("5 is G", line.called() == "G", line.called()); await tap_(KEY_6); check("6 is A minor", line.called() == "A min", line.called()); await slide(-300., 0.); from = l.log_.size(); mouse(MOUSE_BUTTON_LEFT); await secs(.05); for i in 12: await slide(32., 0.)
+	mouse(MOUSE_BUTTON_LEFT, false); var rung := l.log_.slice(from).map(func(q): return q[3]); check("drawn across, every string sounds once, from low to high", rung.size() == 12 and range(11).all(func(i): return rung[i] < rung[i + 1]), rung); await tap_(KEY_ESCAPE)
+	stand("tail"); await tap_(KEY_F); await secs(.6); var tail: Loft.Tail = d.on; mouse(MOUSE_BUTTON_LEFT); await secs(.2); var p0 := l.sounding(Loft.TAIL); for i in 8: await slide(12., 0.)
+	await secs(.2); var p1 := l.sounding(Loft.TAIL); check("one voice that slides", p0.size() == 1 and p1.size() == 1 and p1[0] > p0[0] + 4., [p0, p1]); await click(MOUSE_BUTTON_RIGHT); await secs(.2); check("with frets it's on a note", absf(tail.pitch() - roundf(tail.pitch())) < .01 and l.in_scale(int(tail.pitch())), tail.pitch()); mouse(MOUSE_BUTTON_LEFT, false); await secs(.2); check("and stops", l.sounding(Loft.TAIL).is_empty()); await tap_(KEY_ESCAPE)
+	stand("hotel"); await tap_(KEY_F); await secs(.6); await tap_(KEY_RIGHT); await tap_(KEY_UP); await tap_(KEY_SPACE); check("a light goes on", l.pegs.count(1) == 1 and l.pegs[1 * 16 + 1] == 1, l.pegs.find(1)); from = l.log_.size(); await secs(60. / l.bpm() * 8. + .3); check("and sings every time round", l.log_.slice(from).filter(func(q): return q[2] == Loft.HOTEL and q[3] == 62.).size() in [1, 2], l.log_.slice(from).size()); await tap_(KEY_BACKSPACE); check("all out", l.pegs.count(1) == 0); await tap_(KEY_ESCAPE); through = true
+## What the angel keeps, and what the room is set to:  --fun=tapes
+func _tapes() -> void:
+	clear(); g.monsters.clear(); var d := dea(); var l := lof(); put(F(-64., 86., .06), 0.); hold(); await secs(.5); l.pegs.fill(0); l._become(3, 6, Net.now(), "me"); stand("angel"); d.use(h); await secs(.5); var a: Loft.Angel = d.on; a.pick = 0; a.change(1); check("the angel waits for a bar", not l.taking.is_empty() and fposmod(l.taking.start, 4.) == 0. and l.taking.start > l.beat() + 2., [l.taking.start, l.beat()]); d.leave(); var start: float = l.taking.start
+	for n in [[0., 60], [1.07, 64], [2.04, 67], [3.93, 72]]: await until(func(): hold(); return l.beat() >= start + n[0], 9.); l.play(Loft.HENS, true, n[1]); await secs(.12); l.play(Loft.HENS, false, n[1])
+	await until(func(): hold(); return l.beat() >= start + 16.1, 12.); check("what was played is kept", l.tapes.size() == 1 and l.tapes[0].events.filter(func(e): return e.on).size() == 4, l.tapes.size()); var kept: Array = l.tapes[0].events.filter(func(e): return e.on).map(func(e): return snappedf(e.b, .01)); check("and straightened", kept == [0., 1., 2., 4.], kept)
+	var from := l.log_.size(); await until(func(): hold(); return l.beat() >= start + 31.9, 12.); var again := l.log_.slice(from).filter(func(q): return q[4] and str(q[1]).begins_with("tape")); var at_ := l.log_.filter(func(q): return q[4] and str(q[1]).begins_with("tape")).map(func(q): return snappedf(l.beat(q[0]) - start - 16., .05)); check("it comes round, in time", at_.size() >= 4 and absf(at_[0]) < .1 and absf(at_[1] - 1.) < .1 and absf(at_[2] - 2.) < .1 and absf(at_[3] - 4.) < .1, at_); check("and nothing hangs", l.sounding(Loft.HENS).is_empty() or again.is_empty())
+	l._become(8, 0, Net.now(), "me"); check("or left as it was played", absf(l.tapes[0].events.filter(func(e): return e.on)[1].b - 1.07) < .06, l.tapes[0].events.filter(func(e): return e.on).map(func(e): return snappedf(e.b, .01)))
+	var b0 := l.beat(); l._become(3, 0, Net.now(), "me"); check("another speed goes on from the same beat", absf(l.beat() - b0) < .05, l.beat() - b0); l._become(1, 1, Net.now(), "me"); l._become(2, 9, Net.now(), "me"); check("A minor is A B C D E F G", range(8).map(func(i): return l.degree(i)) == [69, 71, 72, 74, 76, 77, 79, 81], range(8).map(func(i): return l.degree(i)))
+	var q := l.whole(); check("all of it fits in a letter", q.size() < 16000, q.size()); l._fresh_room(); l.told(q); check("and can be read again", l.root == 9 and l.scale_ == 1 and l.tapes.size() == 1); l.told(var_to_bytes("nonsense")); check("nonsense is not", l.root == 9); l._become(6, 0, Net.now(), "me"); check("wiped", l.tapes.is_empty()); through = true
+## Three copies: the first plays, the second plays along, the third comes late:  --fun=band on each
+func _band() -> void:
+	var d := dea(); var l := lof(); var seat: int = g.seats[Net.id()].seat; l.log_.clear()
+	if seat < 2: put(F(-64. + seat, 86., .05), 0.)
+	else: put(F(-80., 60., .05), 0.)
+	hold(); await secs(1.5); if seat == 0: l.set_(7, 0); l.set_(0, 3 | 2 << 3 | 1 << 7); l.set_(1, 2); l.set_(2, 2)
+	await secs(1.)
+	if seat == 0: stand("hens"); d.use(h)
+	elif seat == 1: stand("tail"); d.use(h)
+	await secs(1.2); var times := []
+	if seat == 0:
+		var t0_ := Net.now() + .3; for i in 24: await until(func(): hold(); return Net.now() >= t0_ + i * .16, 3.); times.append(Net.now()); l.play(Loft.HENS, true, 60 + i % 12); l.play(Loft.HENS, false, 60 + i % 12)
+	elif seat == 1:
+		await secs(.6); for i in 40: hold(); l.play(Loft.TAIL, true, 60. + i * .3, .7); await secs(.06)
+		l.play(Loft.TAIL, false, 72.)
+	else: await secs(4.); put(F(-64., 88., .05), 0.)
+	await secs(3.); hold()
+	if seat > 0:
+		var got := l.log_.filter(func(q): return q[2] == Loft.HENS and q[4] and not str(q[1]).begins_with("me")); check("every note has come", got.size() == 24 and range(24).all(func(i): return int(got[i][3]) == 60 + i % 12), got.size()); var off := 0.; for i in range(1, got.size()): off = maxf(off, absf(got[i][0] - got[i - 1][0] - .16))
+		print("UNDER       the notes are 160 ms apart; as heard, never more than %.0f ms off that; heard %.0f ms after they were played" % [off * 1000., l.lag.values()[0] * 1000. if l.lag.size() else -1.]); check("in the player's own time", off < .04, off)
+	if seat != 1: var slid := l.log_.filter(func(q): return q[2] == Loft.TAIL and q[4]); check("the tail slides for the others too", slid.size() > 30 and l.sounding(Loft.TAIL).is_empty(), slid.size())
+	check("the hotel and the key are the same for all, also for who came late", l.pegs.count(1) == 1 and l.pegs[3 * 16 + 2] == 1 and l.key_name() == "D Dorian", [l.pegs.count(1), l.key_name()]); print("BEAT %.2f at %.2f" % [l.beat(100000.), l.bpm()]); if d.playing >= 0: d.leave()
+	await secs(1.5); through = true
+
+## The film for 0.18.0: the dots, and then the whole band, one after another:  --fun=film4 --dir=...
+func _film4() -> void:
+	clear(); g.hud._lines.clear(); g.hud._banner_age = 99.; g.hud._clue_age = 99.; var d := dea(); var l := lof(); d._told = {"in": true, "watch": true, "upper": true, "kitchen": true, "loft": true}; g.arena.thursday._told = {steps = true, lights = true, bell = true}; Sfx.sound = .85; put(F(-73., 58., .05), 0.); hold(); await secs(1.); Look.use("J"); print("FILM begins ", Engine.get_frames_drawn())
+	await cam(F(-79.6, 66.2, 1.9), F(-83., 61., .8), F(-81.4, 63., 1.35), F(-83., 60.6, .8), 6., 58.); put(F(-73., 82.5, .05), 0.); hold(); await secs(.2); await cam(F(-74.4, 82.8, 1.9), F(-69., 82.5, 2.), F(-67.6, 84.4, 2.), F(-60., 89.4, 1.4), 5., 70.)
+	l._become(3, 3, Net.now(), "me"); l.pegs.fill(0); stand("hotel"); d.use(h); await secs(.9)
+	for q in [[0, 0], [2, 2], [4, 4], [6, 2], [8, 3], [10, 5], [12, 4], [14, 1]]: (d.on as Loft.Hotel).at_ = Vector2i(q[0], q[1]); l._become(0, q[1] | q[0] << 3 | 1 << 7, Net.now(), "me"); await secs(.34)
+	await secs(1.4); d.leave(); var s0 := ceilf(l.beat() / 8.) * 8.; var on := func(b: float) -> void: await until(func(): hold(); return l.beat() >= s0 + b, 20.)
+	stand("drums"); d.use(h); var kit := []; for bar_ in 4: for q in [[0, 0], [.5, 2], [1, 1], [1.5, 2], [2, 0], [2.5, 0], [2.75, 2], [3, 1], [3.5, 3 if bar_ < 3 else 6]]: kit.append([q[0] + bar_ * 4., q[1]])
+	l.taking = {start = s0, who = "me", raw = [], events = []}; for q in kit: await on.call(q[0]); l.play(Loft.DRUMS, true, q[1], .85)
+	await on.call(15.7); d.leave(); stand("line"); d.use(h); var line: Loft.Lines = d.on; l.taking = {}; if l.tapes.is_empty(): l.tapes.append({start = s0, who = "me", raw = kit.map(func(q): return {b = q[0], inst = Loft.DRUMS, on = true, pitch = float(q[1]), vel = .85, from = "me"}), events = [], done = true}); l.tapes[0].events = l._smooth(l.tapes[0].raw)
+	var strum := []; for i in 8: await on.call(16.9 if i == 0 else 16. + i * 2.); line.chord = [0, 3, 4, 0, 5, 3, 4, 0][i]; for k in 12: d.point.x = lerpf(-1., 1., k / 11.) * (1. if i % 2 == 0 else -1.); var n: int = line.notes()[k if i % 2 == 0 else 11 - k]; l.play(Loft.LINE, true, n, .7); strum.append({b = 2. * i + k * .035, inst = Loft.LINE, on = true, pitch = float(n), vel = .55, from = "me"}); await secs(.02)
+	await on.call(31.7); d.leave(); stand("hens"); d.use(h); l.tapes.append({start = s0 + 16., who = "me", raw = strum, events = strum, done = true}); var hens: Loft.Hens = d.on; hens.oct = 1; await secs(.7); hens.lesson = s0 + 36.; hens.sheet = hens.tune().map(func(n): return {b = float(n[0]), pitch = float(n[1]), long = float(n[2]), got = 0., over = false})
+	for n in Loft.JOYFUL: await on.call(36. + n[0]); hens.down("a", Loft.HENS, n[1]); await on.call(36. + n[0] + n[2] * .82); hens.up_("a")
+	await on.call(61.6); d.leave(); stand("tail"); d.use(h); var tail: Loft.Tail = d.on; await secs(.6); var t := 0.; tail.down("t", Loft.TAIL, 66.); var line_ := [[64, 67.], [66, 72.], [68, 69.], [69.5, 71.], [71, 67.], [73, 64.], [74.5, 62.], [76, 60.], [79, 60.]]; var k := 0
+	while l.beat() < s0 + 79.:
+		hold(); var b := l.beat() - s0; while k < line_.size() - 1 and b >= line_[k + 1][0]: k += 1
+		d.point = Vector2(lerpf(d.point.x, (line_[k][1] - 66.) / 18., .16), -.35 + .1 * sin(b * 3.)); await get_tree().process_frame
+	held_off(tail); await secs(.3); d.leave(); await cam(F(-59.6, 92.6, 2.5), F(-65., 84.6, 1.3), F(-61.6, 91.4, 2.1), F(-65.4, 85., 1.4), 4.5, 74.); print("FILM ends ", Engine.get_frames_drawn()); through = true
+func held_off(on: Loft.Tail) -> void: on.press(_mouse_up(), false, -1)
+func _mouse_up() -> InputEventMouseButton: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; return e

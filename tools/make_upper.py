@@ -36,14 +36,16 @@ def cloud(s, u, w, z, k, turn_):
 
 # The room ----------------------------------------------------------------------------------------------------------------
 s = Shape(); e = .02; mu, mw = (X0 + X1) / 2, (W0 + W1) / 2
-for u, w, su, sw in ((X1 - e, mw, .06, W1 - W0), (X0 + e, mw, .06, W1 - W0), (mu, W1 - e, X1 - X0, .06), ((X0 + DU - DW) / 2, W0 + e, DU - DW - X0, .06), ((DU + DW + X1) / 2, W0 + e, X1 - DU - DW, .06)):
+LD, LG = DEN['loft_door'][:2]
+for u, w, su, sw in ((X1 - e, (W0 + LD - LG) / 2, .06, LD - LG - W0), (X1 - e, (LD + LG + W1) / 2, .06, W1 - LD - LG), (X0 + e, mw, .06, W1 - W0), (mu, W1 - e, X1 - X0, .06), ((X0 + DU - DW) / 2, W0 + e, DU - DW - X0, .06), ((DU + DW + X1) / 2, W0 + e, X1 - DU - DW, .06)):
     bx(s, (su, sw, 1.1), (u, w, Z + .55), 'T_panel', 0); bx(s, (su + .03, sw + .03, .1), (u, w, Z + 1.14), 'gold', 0); bx(s, (su, sw, HI - 1.2), (u, w, Z + 1.2 + (HI - 1.2) / 2), 'tank', 0)
+bx(s, (.06, LG * 2, HI - 2.6), (X1 - e, LD, Z + 2.6 + (HI - 2.6) / 2), 'tank', 0); [bx(s, (.5, .16, 2.7), (X1 + .13, LD + k * (LG + .06), Z + 1.35), 'gold', .03) for k in (-1, 1)]; bx(s, (.5, LG * 2 + .28, .16), (X1 + .13, LD, Z + 2.68), 'gold', .03); bx(s, (.12, 3.2, 1.05), (X1 - .1, LD, Z + 3.5), 'gold', .04); bx(s, (.12, 3.04, .9), (X1 - .13, LD, Z + 3.5), 'plum', .03); words(s, 'THE CHOIR LOFT', .29, (X1 - .21, LD, Z + 3.62), 'lamp', -90, .02); words(s, '(GROUND LOFT)', .17, (X1 - .21, LD, Z + 3.26), 'pale', -90, .012)
 bx(s, (DW * 2, .06, HI - 2.6), (DU, W0 + e, Z + 2.6 + (HI - 2.6) / 2), 'tank', 0); [bx(s, (.16, .14, 2.7), (DU + k * (DW + .06), W0 + .04, Z + 1.35), 'gold', .03) for k in (-1, 1)]; bx(s, (DW * 2 + .28, .14, .16), (DU, W0 + .04, Z + 2.68), 'gold', .03); words(s, 'THE LOWER ROOM', .2, (DU, W0 + .12, Z + 3.1), 'lamp', 0, .015); words(s, '(ALSO THIS FLOOR)', .13, (DU, W0 + .12, Z + 2.88), 'pale', 0, .01)
 bx(s, (X1 - X0, W1 - W0, .06), (mu, mw, C - .02), 'navy', 0)
 for i in range(24):
     side = i % 4; a = rnd.uniform(.05, .95); z = rnd.uniform(Z + 2.6, C - .7); k = rnd.uniform(.5, 1.)
     if side == 0: cloud(s, X0 + .08, W0 + a * (W1 - W0), z, k, 90)
-    elif side == 1: cloud(s, X1 - .08, W0 + a * (W1 - W0), z, k, -90)
+    elif side == 1: abs(W0 + a * (W1 - W0) - LD) > 2.6 and cloud(s, X1 - .08, W0 + a * (W1 - W0), z, k, -90)
     elif side == 2: cloud(s, X0 + a * (X1 - X0), W1 - .08, z, k, 180)
     elif abs(X0 + a * (X1 - X0) - DU) > 2.2: cloud(s, X0 + a * (X1 - X0), W0 + .08, z, k, 0)
 for i in range(60): u, w = rnd.uniform(X0 + .5, X1 - .5), rnd.uniform(W0 + .5, W1 - .5); s.prism(star(rnd.uniform(.07, .2)), .03, P(u, w, C - .07), 'gold' if i % 4 else 'pale', 0, (90, 0, rnd.uniform(0, 90)))
@@ -172,5 +174,5 @@ F = Fr('roll', 0, -1, -74.2, 80.8); s = Shape(); B(s, (3., .1, 2.5), (0, 1.93, 2
 for i, q in enumerate(('PLATE', 'WHEELS', 'FISHERS', 'BABEL', 'FLOOD')): W(s, q, .19, (-.72, 1.83, 2.78 - i * .34), 'pale', .008); B(s, (2.6, .02, .015), (0, 1.84, 2.61 - i * .34), 'strap', 0); [Rg(s, .085, .018, (.62 + k * .32, 1.83, 2.78 - i * .34), 'gold', 'y', 16, 5) for k in range(3)]
 finish(s, 'Roll'); O['cabs'].append(dict(id='roll', at=list(F(0, 0, 0)[:2]), look=[0, -1], y=Z)); O['roll'] = [[[round(.62 + k * .32, 3), 1.84, round(2.78 - i * .34, 3)] for k in range(3)] for i in range(5)]
 
-O['lamps'] = [[-78., 82.4, C - 1.2, 11., 3.4], [-84.5, 82.6, Z + 3.4, 6.5, 1.7], [-77.6, 89.6, Z + 3.6, 8., 3.4], [-75., 87.2, Z + 3.2, 6.5, 1.7], [-84.6, 88.6, Z + 4., 7.5, 3.4], [-87.6, 85.4, Z + 3.6, 8., 2.2], [-74.6, 81.8, Z + 3.4, 6.5, 2.6], [-81.4, 85.6, C - 1.2, 11., 3.2], [-88.8, 91., C - 1.4, 8., 2.6], [-88., 81.4, C - 1.4, 7., 2.4], [-72.4, 91.4, C - 1.4, 7., 2.4], [X1 + 2., 86.4, Z + 4.4, 7., 2.4]]
+O['lamps'] = [[-78., 82.4, C - 1.2, 11., 3.4], [-84.5, 82.6, Z + 3.4, 6.5, 1.7], [-77.6, 89.6, Z + 3.6, 8., 3.4], [-75., 87.2, Z + 3.2, 6.5, 1.7], [-84.6, 88.6, Z + 4., 7.5, 3.4], [-87.6, 85.4, Z + 3.6, 8., 2.2], [-74.6, 81.8, Z + 3.4, 6.5, 2.6], [-81.4, 85.6, C - 1.2, 11., 3.2], [-88.8, 91., C - 1.4, 8., 2.6], [-88., 81.4, C - 1.4, 7., 2.4], [-72.4, 91.4, C - 1.4, 7., 2.4], [-63.6, 77.4, Z + 4.4, 7., 2.4]]
 O['cabs'] = [{k: ([round(q, 3) for q in v] if k == 'at' else v) for k, v in c.items()} for c in O['cabs']]; json.dump(O, open(os.path.join(ROOT, 'upper.json'), 'w')); export('models/upper.glb'); print('UPPER', len(O['solids']), 'solids', [c['id'] for c in O['cabs']])

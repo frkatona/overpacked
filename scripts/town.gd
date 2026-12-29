@@ -47,8 +47,8 @@ var _told := false
 
 static func _both() -> Dictionary:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://town.json")); var den: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://deacon.json"))
-	var room: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://upper.json")); den.mouths.append_array(room.mouths)
-	for k in ["solids", "decks", "links"]: d[k].append_array(thu[k]); d[k].append_array(den[k]); d[k].append_array(room[k])
+	var room: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://upper.json")); den.mouths.append_array(room.mouths); var loft: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://loft.json"))
+	for k in ["solids", "decks", "links"]: d[k].append_array(thu[k]); d[k].append_array(den[k]); d[k].append_array(room[k]); d[k].append_array(loft[k])
 	for m in den.mouths: m.den = true; thu.mouths.append(m)   # Deacon Possum's, behind the dead end (deacon.gd)
 	return d
 ## Which of the two a round belongs to: 1 for Wednesday, 2 for Thursday, or 0 for neither.

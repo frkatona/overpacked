@@ -9,7 +9,7 @@ extends Deacon.Machine
 ##   a bad start is never the end of it, and a good one isn't either
 
 const LAMPS := ["CALLED", "CHOSEN", "KEPT"]
-var up: Upper
+var up: Node3D               # the room it's in, which has the model
 var id := ""                  # which row of the roll it is
 var root := Node3D.new()      # right is x, up is y, and into the machine is -z
 var demo := true

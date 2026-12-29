@@ -64,7 +64,7 @@ func game() -> Node: return get_tree().current_scene
 func note(k: String) -> void: log[k] = log.get(k, 0) + 1
 func drives(h: Hero) -> bool:
 	if Net.args.has("tales"): return true
-	if Net.args.has("drill") or Net.args.has("pose") or Net.args.has("acts") or Net.args.has("burst") or Net.args.has("under") or Net.args.has("ride") or Net.args.has("blades") or Net.args.has("show") or Net.args.has("winter") or Net.args.has("shrine") or Net.args.has("town") or Net.args.has("thu") or Net.args.has("rail") or not Net.args.get("fun", "keys") in ["keys", "hands"] or Net.args.has("reel") and Net.args.reel != "guest": return true
+	if Net.args.has("drill") or Net.args.has("pose") or Net.args.has("acts") or Net.args.has("burst") or Net.args.has("under") or Net.args.has("ride") or Net.args.has("blades") or Net.args.has("show") or Net.args.has("winter") or Net.args.has("shrine") or Net.args.has("town") or Net.args.has("thu") or Net.args.has("rail") or not Net.args.get("fun", "keys") in ["keys", "hands", "music"] or Net.args.has("reel") and Net.args.reel != "guest": return true
 	if not Net.args.has("bot"): return false
 	_play(h, get_physics_process_delta_time()); return true
 func _play(h: Hero, dt: float) -> void:

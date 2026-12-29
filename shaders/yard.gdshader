@@ -2,6 +2,7 @@ shader_type spatial;
 // The whole picture: flat inks, hatched shadows, lines round everything, the fog and the sky.
 render_mode unshaded, depth_test_disabled, depth_draw_never, fog_disabled, shadows_disabled, cull_disabled;
 #include "ink.gdshaderinc"
+#include "dots.gdshaderinc"
 uniform sampler2D screen : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normals : hint_normal_roughness_texture, filter_nearest, repeat_disable;
@@ -17,6 +18,7 @@ uniform vec2 hit_at = vec2(240., 135.);
 uniform float throw_ = 0.;         // changes the lines from one blow to the next
 uniform int fog_kind; uniform int ink_kind; uniform int glow_a; uniform int glow_b; uniform int glow_c; uniform int glow_d;
 uniform int soft = 999;             // from this number on, kinds are patches on one and the same thing, and there's no line between them
+uniform int stuck = 1;             // 1: the dots stay on things. 0: on the screen, as they used to. 2 and 3: only the dots of either, for looking at them
 uniform float murk = 40.;           // how far off things lose their colour, and are only shapes in the fog
 uniform vec3 moon_at = vec3(.2, .24, -.95);
 void vertex() { POSITION = vec4(VERTEX.xy * 2., 1., 1.); }
@@ -45,12 +47,16 @@ bool edge(ivec2 p, mat4 ip, vec2 s) { float z = far_at(p, ip, s), n = gap(p, ip,
 void fragment() {
 	vec2 size = VIEWPORT_SIZE; ivec2 p = ivec2(FRAGCOORD.xy); mat4 ip = INV_PROJECTION_MATRIX; float b = bayer(p); vec3 s = texelFetch(screen, p, 0).rgb; float z = far_at(p, ip, size); int id = int(round(s.b * 255.));
 	vec4 v = ip * vec4((vec2(p) + .5) / size * 2. - 1., .5, 1.); vec3 look = normalize((INV_VIEW_MATRIX * vec4(v.xyz / v.w, 0.)).xyz); vec3 eye = INV_VIEW_MATRIX[3].xyz; float px = 1. / (size.y * .5 * PROJECTION_MATRIX[1][1]); px = abs(px); vec3 c;
+	if (stuck > 0 && stuck < 3) {
+		if (z > 9e3) { float up = cos(asin(clamp(look.y, -1., 1.))); vec2 q = vec2(atan(-look.z, look.x) * max(.05, floor(up * 6. + .5) / 6.), asin(clamp(look.y, -1., 1.))); b = dots(q, vec2(px, 0.), vec2(0., px)); }   // the sky's hang in the sky
+		else { float h = texelFetch(normals, p, 0).w; if (h < .99 && h > .005) b = h; }   // whatever has none of its own keeps the screen's
+	}
 	if (z > 9e3) c = heavens(look, b, px, TIME);
 	else if (id == fog_kind) { vec3 w = eye + look * ((eye.y + 9.) / max(.004, -look.y)); vec2 q = vec2(w.x, -w.z); float n = sin(q.x * .11 + 1.6 * sin(q.y * .07 + TIME * .2)) + sin(q.y * .16 + 1.4 * sin(q.x * .09 - TIME * .15)) + (b - .5) * .3; c = z > 95. ? fog[0] : n > .55 ? fog[0] : n > -.5 ? fog[1] : fog[2]; }
 	else {
 		int tone = s.r + (b - .5) * .1 < .17 ? 0 : s.r + (b - .5) * .07 < .5 ? 1 : 2; bool warm = s.g + (b - .5) * .4 > .34, shines = id == glow_a || id == glow_b || id == glow_c || id == glow_d; if (warm) tone = min(tone + 1, 2); if (shines) tone = 1;
 		c = z > murk + (b - .5) * 2.5 && !(shines && z < 60.) ? ridge[2 - tone] : ink_of(id, tone); if (warm && !shines && s.g + (b - .5) * .8 > .95) c = mix(c, lampglow, .5);
-		if (tone == 0 && z < min(34., murk) && !shines && ((p.x + p.y) & 3) == 0) c = ink;
+		if (tone == 0 && z < min(34., murk) && !shines && (stuck == 1 ? b < .15 : ((p.x + p.y) & 3) == 0)) c = ink;
 		if (z < 26. && id != ink_kind) { ivec2 l = p - ivec2(1, 0), u = p - ivec2(0, 1); vec3 n = texelFetch(normals, p, 0).xyz * 2. - 1.; float zl = far_at(l, ip, size), zu = far_at(u, ip, size); if (abs(z - zl) < 1.2 && abs(z - zu) < 1.2 && (dot(n, texelFetch(normals, l, 0).xyz * 2. - 1.) < .8 || dot(n, texelFetch(normals, u, 0).xyz * 2. - 1.) < .8 || other(id, l) || other(id, u))) c = mix(c, ink, .75); }
 	}
 	float n = gap(p, ip, size);
@@ -63,5 +69,6 @@ void fragment() {
 		float burst = .10 + .11 * abs(fract(a * 9. + throw_ * .37) * 2. - 1.) + .03 * hash(floor(a * 18.) + throw_); if (far < burst) light = true; else if (far < burst + .022) light = false;
 		c = (light == (impact == 1)) ? vec3(1.) : ink;
 	}
+	if (stuck > 1) c = vec3(b);
 	ALBEDO = c;
 }

@@ -72,6 +72,7 @@ func _pages(p: String) -> Array:
 		"over": return ([_go("again", "Keep going" if game.won and game.lives > 0 else "Try again", "strike", "Past round ten" if game.won and game.lives > 0 else "The bags have been put back")] if Net.is_host() else []) + [_go("leave", "Leave", "leave", "" if Net.is_host() or Net.mode == "menu" else "Or wait: the host may want another go")]
 	return []
 var _typed := ""
+var _caret := 0               # which letter of the field one is at
 var _ask_in := 0.
 ## The same page again, because something on it has changed: who is here, what is in the player's hands, or the list of games.
 func again() -> void:
@@ -109,7 +110,7 @@ func press() -> void:
 		"check": it.put.call(not it.get.call()); Sfx.play("toggle", null, 1., 1.2 if it.get.call() else .8); _kick[at] = 1.; _scraps.burst(mid, 10, 150., ["teal", "pale"]); return
 		"slider": _slide(.1); return
 		"cycle": _turn(1); return
-		"field": typing = not typing; Net.keep_player(); Sfx.play("type" if typing else "toggle"); _kick[at] = 1.; return
+		"field": typing = not typing; _caret = str(it.get.call()).length(); Net.keep_player(); Sfx.play("type" if typing else "toggle"); _kick[at] = 1.; return
 	if it.id in ["back", "resume"]: Sfx.play("back"); _act(it.id); return
 	_yes = (_yes + 1) % 3; Sfx.play(["yes", "yes2", "yes3"][_yes]); Sfx.play("stamp", null, .6); _kick[at] = 1.8; _jolt = 1.; _stamp = 0.; _stamp_at = mid + Vector2(34, -4); _knight.strike_pose("strike" if it.pose != "leave" else "leave", true); _scraps.burst(mid, 34, 260., ["gold", "scarf", "pale", "teal"]); _busy = .34; _then = _act.bind(it.id)
 func _act(id: String) -> void:
@@ -153,7 +154,7 @@ func back() -> void:
 		"voice", "controls": Sfx.play("back"); open("options"); return
 		"players": Sfx.play("back"); open("pause"); return
 		"pause": Sfx.play("back"); game.pause(false)
-## The cross or the stick. In a field it turns the letters like a lock: up and down for the letter, right for the next, left to take one off.
+## The cross or the stick. In a field it turns the letters like a lock: up and down for the letter, left and right along them, and right past the last for one more.
 func nudge(way: Vector2i) -> void:
 	if not visible or _busy > 0. or items.is_empty(): return
 	if not typing:
@@ -161,10 +162,17 @@ func nudge(way: Vector2i) -> void:
 		else: _slide(.1 * way.x)
 		return
 	var it: Dictionary = items[at]; var s: String = str(it.get.call()).to_upper(); var set_ := Net.LETTERS if it.id == "code" else "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789-.'"
-	if way.y: s = ("P" if it.id == "code" else "A") if s == "" else s.left(-1) + set_[posmod(set_.find(s[-1]) + way.y, set_.length())]
-	elif way.x > 0 and s.length() < it.most: s += "P" if it.id == "code" and s == "" else "A"
-	elif way.x < 0: s = s.left(-1)
+	_caret = clampi(_caret, 0, s.length())
+	if way.x < 0: _step(-1, s); return
+	if way.x > 0 and _caret < s.length() - 1: _step(1, s); return
+	if way.x > 0 or s == "": if s.length() < it.most: _caret = s.length(); s += "P" if it.id == "code" and s == "" else "A"
+	if way.y and s != "": _caret = mini(_caret, s.length() - 1); s[_caret] = set_[posmod(set_.find(s[_caret]) + way.y, set_.length())]
 	it.put.call(s); Sfx.play("type", null, 1., pow(2., (s.length() * 2 % 12) / 12.)); _kick[at] = maxf(_kick[at], .6)
+## Along the letters, without changing them.
+func _step(n: int, s: String) -> void:
+	var was := _caret; _caret = clampi(_caret + n, 0, s.length()); _t = 0.; Sfx.play("tick" if was != _caret else "bad", null, .5 if was != _caret else .3)
+## The letter the caret is on goes, for whoever has no Backspace.
+func _rub() -> void: var it: Dictionary = items[at]; var s: String = it.get.call(); if s != "": _caret = clampi(_caret, 0, s.length() - 1); it.put.call(s.erase(_caret)); _caret = mini(_caret, maxi(0, s.length() - 2)); Sfx.play("type")
 func bad() -> void: Sfx.play("bad"); _jolt = 1.; if at < _kick.size(): _kick[at] = -1.
 
 func _input(e: InputEvent) -> void:
@@ -177,6 +185,7 @@ func _input(e: InputEvent) -> void:
 		for i in mini(_hits.size(), items.size()):
 			if not _hits[i].has_point(e.position): continue
 			if i != at: pick(i)
+			if typing and items[i].kind == "field": _caret = clampi(roundi((e.position.x - _hits[i].position.x - 71.) / 12.), 0, str(items[i].get.call()).length()); _t = 0.; get_viewport().set_input_as_handled(); return
 			if items[i].kind == "slider": _drag = i; _set_slider(i, clampf((e.position.x - _hits[i].position.x - 82.) / 92., 0., 1.))
 			else: press()
 			get_viewport().set_input_as_handled(); return
@@ -185,6 +194,7 @@ func _input(e: InputEvent) -> void:
 		if Hands.hit(e, "yes"):
 			if not typing: press(); return
 			press(); if page == "join" and items[at].id == "code" and _typed.length() == 5: at = 1; press()
+		elif typing and Hands.hit(e, "turn"): _rub()
 		elif Hands.hit(e, "no") or Hands.hit(e, "pause") and page == "pause": back()
 	elif e is InputEventKey and e.pressed:
 		get_viewport().set_input_as_handled()
@@ -196,19 +206,26 @@ func _input(e: InputEvent) -> void:
 			KEY_RIGHT, KEY_D: _slide(.1)
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: if not e.echo: press()
 			KEY_ESCAPE: if not e.echo: back()
-			_: if items[at].kind == "field" and e.unicode > 32: typing = true; _type(e)
+			_: if items[at].kind == "field" and e.unicode > 32: typing = true; _caret = str(items[at].get.call()).length(); _type(e)
 func _type(e: InputEventKey) -> void:
-	var it: Dictionary = items[at]; var s: String = it.get.call()
+	var it: Dictionary = items[at]; var s: String = it.get.call(); _caret = clampi(_caret, 0, s.length())
 	if e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_TAB, KEY_UP, KEY_DOWN]:
 		typing = false; Net.keep_player(); Sfx.play("toggle")
 		if page == "join" and it.id == "code" and s.length() == 5 and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]: at = 1; press()
 		return
-	if e.ctrl_pressed and e.physical_keycode == KEY_V: var pasted := DisplayServer.clipboard_get().strip_edges(); var found := Net.code_in(pasted) if it.id == "code" else ""; s = found if found != "" else (s + pasted).left(it.most)
-	elif e.physical_keycode == KEY_BACKSPACE: s = s.left(-1) if s.length() > 0 else s
-	elif e.unicode >= 32 and s.length() < it.most: s += char(e.unicode)
+	if e.ctrl_pressed and e.physical_keycode == KEY_V: var pasted := DisplayServer.clipboard_get().strip_edges(); var found := Net.code_in(pasted) if it.id == "code" else ""; var room: int = it.most - s.length(); pasted = pasted.left(room); s = found if found != "" else s.insert(_caret, pasted); _caret = s.length() if found != "" else _caret + pasted.length()
+	elif e.physical_keycode == KEY_LEFT: _step(-1, s); return
+	elif e.physical_keycode == KEY_RIGHT: _step(1, s); return
+	elif e.physical_keycode == KEY_HOME: _step(-99, s); return
+	elif e.physical_keycode == KEY_END: _step(99, s); return
+	elif e.physical_keycode == KEY_BACKSPACE:
+		if _caret > 0: _caret -= 1; s = s.erase(_caret)
+	elif e.physical_keycode == KEY_DELETE:
+		if _caret < s.length(): s = s.erase(_caret)
+	elif e.unicode >= 32 and s.length() < it.most: s = s.insert(_caret, char(e.unicode)); _caret += 1
 	else: Sfx.play("bad", null, .5); return
 	it.put.call(s)
-	Sfx.play("type", null, 1., pow(2., (s.length() * 2 % 12) / 12.)); _kick[at] = maxf(_kick[at], .6); if at < _hits.size(): _scraps.burst(Vector2(_hits[at].position.x + 60 + s.length() * 12, _hits[at].get_center().y), 3, 110., ["gold", "pale"])
+	Sfx.play("type", null, 1., pow(2., (s.length() * 2 % 12) / 12.)); _kick[at] = maxf(_kick[at], .6); if at < _hits.size(): _scraps.burst(Vector2(_hits[at].position.x + 60 + _caret * 12, _hits[at].get_center().y), 3, 110., ["gold", "pale"])
 
 func _process(dt: float) -> void:
 	if not visible: return
@@ -258,7 +275,10 @@ func _draw_front() -> void:
 			"check": Cut.word(on, p + Vector2(w - 42, -w * .03), "On" if it.get.call() else "Off", 2, 3. if it.get.call() else 9.)
 			"field":
 				var v: String = it.get.call(); on.draw_set_transform(p.round(), turn); on.draw_rect(Rect2(69, -7, w - 77, 14), Cut.c("gold") if mine and typing else Color(ink if mine else Cut.c("pale"), .16)); Px.write(on, Vector2(73, -5), v if v != "" or typing else "-----", ink if mine else Cut.c("pale"), 2)
-				if mine and typing and fmod(_t, .5) < .3: on.draw_rect(Rect2(73 + v.length() * 12, -6, 6, 12), ink)
+				if mine and typing and fmod(_t, .5) < .3:   # a block after the last letter, a line before any other; with a controller it lies under the letter that turns
+					var c := clampi(_caret, 0, v.length())
+					if Hands.pad and c < v.length(): on.draw_rect(Rect2(73 + c * 12, 6, 10, 2), Cut.c("scarf"))
+					else: on.draw_rect(Rect2(73 + c * 12, -6, 6, 12) if c == v.length() else Rect2(71 + c * 12, -7, 2, 14), ink if c == v.length() else Cut.c("scarf"))
 				on.draw_set_transform(Vector2.ZERO)
 	# String, note and stamp
 	var line := PackedVector2Array(); for q in _rope: line.append(q[0].round())
@@ -268,7 +288,7 @@ func _draw_front() -> void:
 	if page == "controls":
 		var y := 100.
 		for q in game.hud.EVERYTHING: Hands.line(on, Vector2(96, y), "{%s}" % q[0], Cut.c("pale"), 2); Px.write(on, Vector2(104, y), q[1], Cut.c("pale"), 1, 0, ink); y += 10.
-	if _age > .4 and page != "over": Hands.line(on, Vector2(12, S.y - 32), ("{cross} Letters   {yes} Done" if Hands.pad else "{yes} Done") if typing else "{yes} Choose" + ("" if page == "main" else "   {no} Back"), Cut.c("pale"), 0, ink)
+	if _age > .4 and page != "over": Hands.line(on, Vector2(12, S.y - 32), ("{cross} Letters   {turn} Rub out   {yes} Done" if Hands.pad else "{yes} Done") if typing else "{yes} Choose" + ("" if page == "main" else "   {no} Back"), Cut.c("pale"), 0, ink)
 	if _stamp < .5: var z := 1. + maxf(0., 1. - _stamp * 12.) * 2.; on.draw_set_transform(_stamp_at, -.22, Vector2.ONE * z); on.draw_rect(Rect2(-30, -12, 60, 24), Cut.c("scarf"), false, 3.); Px.write(on, Vector2(0, -7), "Going" if items.size() > at and items[at].id in ["leave", "quit"] else "Claim", Cut.c("scarf"), 2, 1); on.draw_set_transform(Vector2.ZERO)
 	_scraps.draw(on)
 	# The board along the bottom: what the network has to say, or what the station has

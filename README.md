@@ -8,7 +8,7 @@ A co-op backpack battler, 3D platformer and small mystery for one to four, in Go
 
 If the host leaves, crashes or loses the line, somebody else goes on as host: the same round, the same luggage, the same bags and lives. Whoever falls out can go back in from the main menu and gets their old place.
 
-**Packing.** Buy, drag, turn (right click or R). Items work on what they touch: red string shows it. Drop an item on its twin to press them into a better one. Each round earns stitches to sew on more room. You hold one sword and one shield; the spare swords attack by themselves and each spare shield takes a hit for you.
+**Packing.** Buy, drag, turn (right click or R). Items work on what they touch: red string shows it. Point at an item, or hold one, and everything it does something for, or that does something for it, gets a frame that says what: a whole one if they touch now, a broken one if they'd have to. Drop an item on its twin to press them into a better one, and on anything else to have them trade places, if both fit. Below the bag are fourteen places to set things aside, not worn but kept. Each round earns stitches to sew on more room. You hold one sword and one shield; the spare swords attack by themselves and each spare shield takes a hit for you.
 
 | Keyboard | Controller (Xbox names) | |
 | --- | --- | --- |
@@ -111,6 +111,17 @@ Next to the counter is a doorway to **the Upper Room**, which is on the same flo
 - **Babel**, a tower. Let the block go when it's over the last one. Twenty-four storeys, one free mistake.
 - **The Flood**, a race with water for up to four. Keep the jet in the whale's mouth. The band takes the empty places.
 
+Another doorway, in the Upper Room, leads to **the Choir Loft**: six instruments that can really be played, and that everybody in the game hears.
+
+- **The Henarmonium**: twenty-five hens on two octaves, laid out like a piano on the letters (A is C, W is C sharp), with an octave either way on Z and X and a pedal on Space.
+- **The Possum's Tail**: no keys. Where the glove is is what it sings; the right button lends it frets.
+- **The Baggage Claim**: a drum kit of eight pieces of luggage, A to K.
+- **The Washing Line**: twelve strings that are always one chord of the room's key. 1 to 7 choose it; hold and draw across to strum.
+- **The Grand Hotel**: sixteen half-beats by eight notes. A window left lit sings each time the porter runs by.
+- **The Recording Angel**: writes down sixteen beats of whatever is played by anybody, puts it straight, and plays it round and round for everybody, four of them at once. It also has the room's key, scale and speed.
+
+Enter brings a hymn sheet for the first four, for tickets. Two who keep playing together for eight bars get some too. Only Esc (Menu) is the way out there, since F is a note.
+
 The Roll by the door has three lamps for each: called, chosen and kept. It keeps your best scores between days. Whoever is kept five times over gets a halo. **[UPPER-ROOM.md](UPPER-ROOM.md) says why the games are the way they are**, and what a few thousand simulated games changed about them.
 
 While you're in there the round's luggage comes out of the kitchen, the lot, and the balls.
@@ -118,6 +129,8 @@ While you're in there the round's luggage comes out of the kitchen, the lot, and
 It's a parody of every such place, and THE UNPOUCHABLES of a certain kind of arcade game of around 1990. Every character, drawing, line and note in both was made for this one, and none of it is taken from the real ones.
 
 `progress.gd` runs the long slope. Every rail is a line of points in `progress.json`, from `tools/make_progress.py`, which builds the model from the same points, so the ball can't leave what it's seen to roll on. It keeps its speed up hill and down by the slope alone, and has to be quick enough at the top of a loop. The chimes hang where the ball will be when each note is due. Whoever plays tells the others three things about a ball (how it was let go, which way it took, where the cannon pointed), and the rest is the same sum everywhere. The places are called what John Bunyan called them in 1678.
+
+`loft.gd` is the Choir Loft. A note goes to the others with the moment it was struck, on the clock they share (`Net.now`), and each copy sounds it a fixed little while later, so its rhythm is the player's and not the network's: with 60 and 140 ms of delay added, notes 160 ms apart were heard within 45 ms of that at worst, on a busy computer, and usually within 25. What goes round is worked out on every copy from the same clock and needs no messages, so that's what to play along with; two people playing freely hear each other late by the length of the line, as anybody would. `tools/make_loft_sounds.py` makes the voices and checks that they're in tune, `make_loft.py` the room.
 
 `upper.gd` is the Upper Room, and `plate.gd`, `wheels.gd`, `fishers.gd`, `babel.gd` and `flood.gd` its games, all of them a `Stall` (`stall.gd`). Each has a `Sim` (the Flood a `Race`) that is only rules, so that tests can play thousands of games without a picture, and `by_itself` plays when nobody does. A race is worked out on every copy from the moment it began, by the clock they share; each player tells the others how far they've got, five times a second, and to the thousandth when they arrived. Models and places come from `tools/make_upper.py` and `upper.json`.
 
@@ -203,6 +216,10 @@ The game draws 480 by 270 points and enlarges them. The world is drawn in signal
 - Palettes, small icons and letters are in `look.json`, written by `tools/make_yard.py` from the schemes in `tools/mystery.py`. The yard and `arena.json` come from the same script.
 - `clues.gd` has the mystery and says which round wears which colours.
 
+### The dots
+
+Shadows and lamplight are drawn in dots that lie on things and not on the screen (`shaders/dots.gdshaderinc`), so they stay where they are when one walks past. The pattern is one of itself at every scale: from twice as near, a new dot has come in between every two and none of the old ones has moved, so they're always about as large in the picture. The idea is Rune Skovbo Johansen's [surface-stable fractal dithering](https://github.com/runevision/Dither3D); the shader is written from the idea and shares no code with his. Each thing says how high its dots are at a point in the roughness buffer, which nothing here uses for light, and `yard.gdshader` makes the picture from that. Travellers and luggage are flat figures one pixel to one, with dots of their own. `--fun=dots` follows 3000 points of a floor while the camera moves.
+
 ## The menus
 
 `menu.gd` is all of them: the start, joining, options, the pause and the end. Mouse, arrows or WASD, Enter, Escape. `cut.gd` has what they are cut out of (letters, tags, scraps, the zipper), `poser.gd` the knight and the attitudes. Moving through the choices plays `HOOK`, one note for each; the packing board does the same for whatever the mouse is on. The sounds come from `tools/make_jingles.py`, where `dirt()` is what has happened to them.
@@ -236,7 +253,7 @@ The host runs the rounds and the luggage. Each player runs their own traveller, 
 - A second camera in the yard sees what `Doors.HIDE` leaves out and nothing on this side of its trunk (`door_plane_a` and `_b` in `world.gdshader`). Whatever gets a new material there has to do the same.
 - Anything kept in a `static var` that is a node, a mesh, a texture or a material has to be let go in that script's `tidy()`, which `_exit_tree` in `net.gd` calls. Otherwise the exported game crashes as it closes, though the editor's copy doesn't.
 - `client.local` holds the EOS client secret, of the same product as Crate Hunt and Rubber Band. Keep it out of source control. It goes into the exported game.
-- Models and icons: `blender -b --factory-startup --python tools/make_models.py`, and `make_yard.py` for the yard, `make_line.py`, `make_shrine.py`, `make_town.py`, `make_thursday.py`, `make_deacon.py`, `make_progress.py` and `make_upper.py` after it, in that order, for the high line, the shrine, Wednesday, Thursday, Deacon Possum's, its long slope and its Upper Room, and `make_people.py` for the people. Sounds: `make_audio.py`, then `make_tunes.py`, then `make_jingles.py`, with Blender's own Python.
+- Models and icons: `blender -b --factory-startup --python tools/make_models.py`, and `make_yard.py` for the yard, `make_line.py`, `make_shrine.py`, `make_town.py`, `make_thursday.py`, `make_deacon.py`, `make_progress.py`, `make_upper.py` and `make_loft.py` after it, in that order, for the high line, the shrine, Wednesday, Thursday, Deacon Possum's, its long slope, its Upper Room and its Choir Loft, and `make_people.py` for the people. Sounds: `make_audio.py`, then `make_tunes.py`, then `make_jingles.py`, with Blender's own Python.
 - `concepts/` has the looks that were tried first; `concepts/mystery` is the one that was chosen. `Release/0.1.0` and `Release/0.1.0-source` are the game as it was before.
 - If the display is asleep, Windows holds every window to a few frames a second. Add `--disable-vsync` before the `--` to film or to measure speed then.
 - Two copies on one PC: start both with `-- --here`; add `--lag=80 --loss=3` for a bad connection.
@@ -267,7 +284,7 @@ Tests, none of them in the export:
     godot --headless --path . -- --lab --solo --town=bags --speed=4                   Wednesday: how the luggage gets on every roof (also ground, climb, streets, between, boss, line, doors, cost; round with --round=4; views and screen need a window and --dir)
     godot --headless --path . -- --lab --solo --thu=haunts --speed=2                  Thursday: what it does by itself (also ground, climb, streets, bags, across, doors, squeeze, walls; round with --round=7; views, screen and close need a window and --dir)
     godot --headless --path . -- --lab --solo --rail=ride --speed=4                   the high line, all the way round (also track, roof, days, calls, bags, keys; views and look need a window and --dir)
-    godot --headless --path . -- --lab --solo --fun=rules --speed=4                   Deacon Possum's and its machines (also upstairs for the Upper Room, ends with --only=plate and so on for each of its games from start to pay, hands for them with real keys, mouse and controller, odds for what simulated players get out of them, stalls and room for pictures; find, keys for all of it with a real keyboard and mouse, balls for the long slope by how hard the push is, pilgrim for pictures of it, roo for the kangaroos from end to end, round with --round=7; views, play, tube and cost need a window)
+    godot --headless --path . -- --lab --solo --fun=rules --speed=4                   Deacon Possum's and its machines (also stairs, music (real keys), tapes and loft (pictures) for the Choir Loft; upstairs for the Upper Room, ends with --only=plate and so on for each of its games from start to pay, hands for them with real keys, mouse and controller, odds for what simulated players get out of them, stalls and room for pictures; find, keys for all of it with a real keyboard and mouse, balls for the long slope by how hard the push is, pilgrim for pictures of it, roo for the kangaroos from end to end, round with --round=7; views, play, tube and cost need a window)
     godot --headless --path . -- --lab --solo --ride=levers --speed=4                 the levers and the points (also cab for driving, feel for what moves and when, bags; look, strips, tour and speed need a window)
     godot --path . --write-movie C:/x/f.png --fixed-fps 30 -- --lab --solo --steady --reel=fight --dir=C:/x    one scene of the annotated film `concepts/features-0.9.0.mp4` (also menus, without --solo; pack, story with --tale, ways, swing, train, boss)
     godot --headless --path . -- --lab --solo --blades=beat --speed=2                  swinging in time (also grips, air, clasps, ends; look needs a window)
@@ -283,7 +300,7 @@ The same for the wardrobe with `--winter=watch` and `--winter=guest`. Several co
 
 The candles with three copies: `--here --crowd=3 --shrine=three` on each, `--host --shelf=a` on the first and `--join=x --shelf=b` and `c` on the others, since each needs a file of its own. The first is lost halfway. Afterwards `--shrine=later` with `--goon` on the host takes the same game up again.
 
-Wednesday with three copies: `--here --crowd=3 --town=crew` on each, `--host --round=4` on the first and `--join=x` on the others. Thursday the same with `--thu=crew` and `--round=7`, and the kangaroos with `--fun=crew` and `--round=7`; `--fun=watch` has one play the long slope while two look on, and `--fun=race` has two at the Flood and one looking on. One such group at a time: they all use the same port.
+Wednesday with three copies: `--here --crowd=3 --town=crew` on each, `--host --round=4` on the first and `--join=x` on the others. Thursday the same with `--thu=crew` and `--round=7`, and the kangaroos with `--fun=crew` and `--round=7`; `--fun=watch` has one play the long slope while two look on, `--fun=race` has two at the Flood and one looking on, and `--fun=band` has two playing in the Choir Loft and one who comes late. One such group at a time: they all use the same port.
 
 To lose a host, start several copies with `--lab --here --bot --safe`, the first with `--host --vanish=17` (killed on the spot, or `--vanish=act` between the acts), or `--part=17` (leaves by the menu). `--break=16` breaks a guest's line, `--fall=11 --comeback` drops one out to find the way back alone, `--kick=12 --whom=Eve` shows one out and `--again=1` has them try to come back. The logs say what each copy had before and after.
 

@@ -609,6 +609,7 @@ func act(what: String, a: int, b: int) -> void:
 		"hat": crown(a > 0, a == 2); return
 		"upper": game.arena.deacon.upper.heard(title, a, b); return
 		"flood": game.arena.deacon.upper.sea_heard(a, b); return
+		"note", "loft": game.arena.deacon.loft.heard(peer, what, a, b); return
 	match what:
 		"swing": swing(a, b); Sfx.play("swing", position, .6); if a >> 8 & 1: Sfx.play("beat", position, .5, Hero.note(a >> 9 & 15))
 		"grip": Sfx.play("grip", position, .7)

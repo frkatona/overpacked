@@ -23,7 +23,7 @@ var _here := false
 var _rng := RandomNumberGenerator.new()
 
 ## Inside it, not just inside the building.
-static func inside(p: Vector3) -> bool: return Deacon.inside(p) and Arena.under_local(p).y > Deacon.D.door[2]
+static func inside(p: Vector3) -> bool: return Deacon.room_of(p) == 2
 func setup(d: Deacon) -> void:
 	deacon = d; game = d.game; model = load("res://models/upper.glb").instantiate(); Look.dress(model, false); add_child(model); _rng.randomize(); _read()
 	for c in D.cabs:

@@ -45,4 +45,16 @@ func _init() -> void:
 	p.offers[2].kept = true; var held: String = p.offers[2].id; p.roll(3, luck)
 	check("a kept offer stays", p.offers[2].id == held)
 	p.gold = 3; check("rolling costs more each time", p.pay_for_roll(1, luck) and p.pay_for_roll(1, luck) and p.gold == 0 and not p.pay_for_roll(1, luck))
+	# trading places, with bags nobody would pack: nothing is lost, nothing overlaps, and what can't be done changes nothing
+	var rng := RandomNumberGenerator.new(); rng.seed = 5; var done := 0; var broken := 0; var ids := Items.ALL.keys()
+	for n in 3000:
+		p = fresh(); for x in Pack.W: for y in Pack.H: if rng.randf() < .8: p.open[Vector2i(x, y)] = true
+		for i in 14: p.place({id = ids[rng.randi() % ids.size()], level = 1, turns = rng.randi() % 4}, Vector2i(rng.randi() % 8, rng.randi() % 6))
+		if p.things.size() < 2: continue
+		var t: Dictionary = p.things[rng.randi() % p.things.size()]; var from := {kind = "pack", x = t.x, y = t.y, turns = t.turns}; var before := p.things.map(func(o): return o.id); before.sort(); p.remove(t); var hand := {id = t.id, level = 1, turns = rng.randi() % 4}; var was := var_to_str(p.things); var ok := p.swap(hand, Vector2i(rng.randi() % 8, rng.randi() % 6), from)
+		if not ok: broken += int(var_to_str(p.things) != was); continue
+		done += 1; var after := p.things.map(func(o): return o.id); after.sort(); var taken := {}; for o in p.things: for c in p.cells_of(o): broken += int(taken.has(c) or not p.open.has(c)); taken[c] = true
+		broken += int(after != before)
+	check("3000 bags, %d trades, and nothing lost or on top of anything" % done, done > 150 and broken == 0)
+	var A := {id = "file", level = 1}; check("what helps what is what the sums say", Pack.helps(A, {id = "porter", level = 1}) == "+25% damage" and Pack.helps(A, {id = "lid", level = 1}) == "" and Pack.helps({id = "apple", level = 1}, {id = "tea", level = 1}) == "+2 power" and Pack.helps({id = "tape", level = 1}, {id = "dirk", level = 1}) == "12% quicker")
 	print("PACK ", "all good" if bad == 0 else "%d failed" % bad); quit(bad)

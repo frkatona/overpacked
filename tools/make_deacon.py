@@ -5,7 +5,8 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 T_ = json.load(open(os.path.join(ROOT, 'thursday.json'))); GRID.update(u0=T_['u0'], w0=T_['w0'], h=np.array(T_['h'], float).reshape(T_['nu'], T_['nw']) / 100.)
 SET.update(scale=dict(carpet=3.2, stucco=3.4, panel=2.4, rug=2.))
 X0, X1, W0, W1, Z = -92., -70., 50.5, 78.5, -4.9; HI = 5.4; C = Z + HI; MID = 64.5; WA, DU, DW, DH = 93.7, -77.9, 1.15, 2.6   # the doorway is just wide enough for a trunk, on the grid by which the large luggage walks (town.gd). Behind W1 is the Upper Room (make_upper.py), as far as WA, with a doorway at DU
-O = dict(solids=data['solids'], decks=data['decks'], links=data['links'], mouths=data['mouths'], lamps=[], cabs=[], den=[X0, X1, W0, WA], door=[DU, DW, W1, W1 + .3], floor=Z, ceil=C, bulbs=0, band=[])
+LU, LW, LD, LG = -57.6, 79.8, 82.5, 1.15   # beside that, across what was parking lot, the Choir Loft (make_loft.py): as far as LU, from LW, with a doorway at LD
+O = dict(loft=[X1, LU, LW, WA], loft_door=[LD, LG, X1, X1 + .3], solids=data['solids'], decks=data['decks'], links=data['links'], mouths=data['mouths'], lamps=[], cabs=[], den=[X0, X1, W0, WA], door=[DU, DW, W1, W1 + .3], floor=Z, ceil=C, bulbs=0, band=[])
 # Textures ---------------------------------------------------------------------------------------------------------------
 t = Tex('plum2'); t.t[:] = -.2   # the carpet every such place has: something to hide what's been dropped on it
 for i in range(46):
@@ -22,7 +23,11 @@ sheet('concepts/deacon-textures.png', 4)
 # The house, from outside ----------------------------------------------------------------------------------------------------
 def wall(u0, u1, w0, w1, z0=Z - 1.2, z1=C + .7, **k): solid(u0, u1, w0, w1, z0, z1, **k)
 s = Shape(); gap = 1.7; top = C + .9
-for a, b in ((W0 - .3, MID - gap), (MID + gap, WA + .3)): bx(s, (.3, b - a, top - Z + 1.), (X1 + .15, (a + b) / 2, (top + Z - 1.) / 2), 'T_stucco', 0); wall(X1, X1 + .3, a, b)
+bx(s, (.3, LG * 2, top - Z - DH), (X1 + .15, LD, (top + Z + DH) / 2), 'T_stucco', 0); wall(X1, X1 + .3, LD - LG, LD + LG, Z + DH, C + .7)
+for a, b, c, d_ in ((X1 + .3, LU + .3, LW - .3, LW), (X1 + .3, LU + .3, WA, WA + .3), (LU, LU + .3, LW - .3, WA + .3)): bx(s, (b - a, d_ - c, top - Z + 1.), ((a + b) / 2, (c + d_) / 2, (top + Z - 1.) / 2), 'T_stucco', 0); wall(a, b, c, d_)
+bx(s, (LU - X1 + .3, WA - LW, .3), ((X1 + LU) / 2 + .15, (WA + LW) / 2, C + .35), 'dark', 0); deck('d_loft', 'tab', ax='u', tab=[[X1 + .1, C + .5], [LU, C + .5]], lo=[[0, LW]], hi=[[0, WA]], base=C); link('T', 'd_loft', 'leap'); solid(X1, LU, LW, WA, C, C + .5)
+[bx(s, z_, p_, 'coral', .04) for z_, p_ in (((LU - X1 + .4, .5, .24), ((X1 + LU) / 2 + .2, LW - .15, top)), ((LU - X1 + .4, .5, .24), ((X1 + LU) / 2 + .2, WA + .15, top)), ((.5, WA - LW + .9, .24), (LU + .15, (WA + LW) / 2, top)))]
+for a, b in ((W0 - .3, MID - gap), (MID + gap, LD - LG), (LD + LG, WA + .3)): bx(s, (.3, b - a, top - Z + 1.), (X1 + .15, (a + b) / 2, (top + Z - 1.) / 2), 'T_stucco', 0); wall(X1, X1 + .3, a, b)
 bx(s, (.3, gap * 2, top - Z - 3.), (X1 + .15, MID, (top + Z + 3.) / 2), 'T_stucco', 0); wall(X1, X1 + .3, MID - gap, MID + gap, Z + 3., C + .7)
 for a, b, z0, z1 in ((X0, DU - DW, Z - 1., C + .4), (DU + DW, X1, Z - 1., C + .4), (DU - DW, DU + DW, Z + DH, C + .4)): bx(s, (b - a, .3, z1 - z0), ((a + b) / 2, W1 + .15, (z0 + z1) / 2), 'T_stucco', 0); wall(a, b, W1, W1 + .3, z0 if z0 > Z else Z - 1.2, C)
 for w in (W0 - .15, WA + .15): bx(s, (X1 - X0 + .3, .3, top - Z + 1.), ((X0 + X1) / 2, w, (top + Z - 1.) / 2), 'T_stucco', 0); wall(X0 - .3, X1 + .3, w - .15, w + .15)
@@ -33,7 +38,7 @@ deck('d_roof', 'tab', ax='u', tab=[[X0, C + .5], [X1, C + .5]], lo=[[0, W0]], hi
 for i in range(18): bx(s, (1.5, (W1 - W0) / 18 - .02, .08), (X1 + .95, W0 + (i + .5) * (W1 - W0) / 18, Z + 3.35), 'coral' if i % 2 else 'pale', .01, 0, (0, 21, A0))   # an awning
 for w in (54.6, 74.4):   # windows, papered over from inside
     bx(s, (.12, 4.4, 2.), (X1 + .33, w, Z + 1.75), 'dark', .02); bx(s, (.1, 4.1, 1.7), (X1 + .38, w, Z + 1.75), 'gold', 0); [bx(s, (.06, .07, 1.7), (X1 + .44, w + k * 1.36, Z + 1.75), 'dark', 0) for k in (-1, 0, 1)]; [bx(s, (.03, rnd.uniform(.7, 1.), rnd.uniform(.9, 1.2)), (X1 + .45, w + k, Z + 1.75 + rnd.uniform(-.1, .1)), m, 0, 0, (rnd.uniform(-5, 5), 0, A0)) for k, m in ((-1.4, 'pale'), (.1, 'teal'), (1.35, 'pale'))]
-bx(s, (.1, 7.2, 1.5), (X1 + .33, 86.4, Z + 3.1), 'gold', .04); bx(s, (.1, 6.9, 1.25), (X1 + .37, 86.4, Z + 3.1), 'sign', .03); words(s, 'NOW WITH AN UPPER ROOM', .4, (X1 + .43, 86.4, Z + 3.32), 'lamp', 90, .02); words(s, '(SAME FLOOR)', .28, (X1 + .43, 86.4, Z + 2.78), 'pale', 90, .015)
+bx(s, (8.4, .1, 1.7), (-63.6, LW - .33, Z + 3.2), 'gold', .04); bx(s, (8.1, .1, 1.45), (-63.6, LW - .37, Z + 3.2), 'sign', .03); words(s, 'NOW WITH AN UPPER ROOM', .42, (-63.6, LW - .43, Z + 3.5), 'lamp', 0, .02); words(s, 'AND A LOFT (SAME FLOOR)', .3, (-63.6, LW - .43, Z + 2.86), 'pale', 0, .015)
 words(s, 'CLOSED? NO', .26, (X1 + .49, 53.2, Z + 1.8), 'ink', 90, .004); words(s, 'SOMEBODY IS SIX', .2, (X1 + .49, 75.7, Z + 1.8), 'ink', 90, .004)
 [bx(s, (.14, .16, 3.), (X1 + .38, MID + k * gap, Z + 1.5), 'gold', .02) for k in (-1, 1)]; bx(s, (.14, gap * 2 + .3, .16), (X1 + .38, MID, Z + 3.02), 'gold', .02)
 for k in (-1, 1): q = (X1 + .3 + .72, MID + k * (gap + .2), Z + 1.45); bx(s, (1.5, .08, 2.8), q, 'dark', .02, k * 8); bx(s, (1.26, .1, 1.7), (q[0], q[1], q[2] + .35), 'glow2', .01, k * 8); bx(s, (.7, .14, .08), (q[0], q[1], Z + 1.1), 'gold', .02, k * 8)   # both doors, propped open
@@ -50,11 +55,11 @@ for w in np.linspace(-4.8, 4.8, 21):
 s = Shape(); pu, pw = -60.4, 59.4; g = G(pu, pw); s.cyl(.2, 9.4, P(pu, pw, g + 4.6), 'metal', seg=10, bevel=0); bx(s, (.36, 4.8, 2.3), (pu, pw, g + 8.6), 'sign', .06); bx(s, (.3, 5.1, 2.6), (pu, pw, g + 8.6), 'gold', .06); round_(pu, pw, .25, g, g + 3, see=1)
 for t_, o in ((90, .2), (-90, -.2)): words(s, 'JUBILEE', .8, (pu + o, pw, g + 9.1), 'lamp', t_, .03); words(s, 'EVERY DAY IS', .34, (pu + o, pw, g + 8.4), 'pale', t_, .02); words(s, "SOMEBODY'S BIRTHDAY", .34, (pu + o, pw, g + 7.95), 'pale', t_, .02)
 for i in range(7): bx(s, (4.4, .1, .02), (-62.2, 69.6 + i * 2.7, G(-62.2, 70) + .02), 'pale', 0)
-for u, w, a, c in ((-62.4, 73.7, 4, 'teal'), (-62.2, 81.8, -3, 'coral')):   # two cars that came for a party
+for u, w, a, c in ((-62.4, 73.7, 4, 'teal'), (-62.2, 77.2, -3, 'coral')):   # two cars that came for a party
     z = G(u, w); bx(s, (4.4, 1.8, .6), (u, w, z + .62), c, .14, a); bx(s, (2.3, 1.6, .6), (u - .2, w, z + 1.2), 'dark', .16, a, None, (.8, .9)); bx(s, (1.9, 1.62, .1), (u - .2, w, z + 1.52), c, .04, a); [s.cyl(.34, .24, P(u + x, w + y, z + .3), 'black', rot=(90, 0, A0 + a), seg=12) for x in (-1.4, 1.4) for y in (-.85, .85)]; [s.ball(.13, P(u + 2.2, w + y, z + .66), 'pale', seg=7) for y in (-.6, .6)]; solid(u - 2.2, u + 2.2, w - .95, w + .95, z - .3, z + 1.5, see=1)
-for u, w in ((-59.6, 84.), (-67.4, 53.)): g = G(u, w); s.cyl(.07, 4.6, P(u, w, g + 2.3), 'dark', seg=7, bevel=0); bx(s, (.5, .5, .2), (u, w, g + 4.7), 'dark', .04); s.ball(.16, P(u, w, g + 4.55), 'lamp', seg=8); O['lamps'].append([u, w, g + 4.4, 8., 2.2]); round_(u, w, .12, g, g + 3, see=1)
-for u, w, a in ((-58.4, 71.4, 30), (-66.4, 80.6, 110)): z = G(u, w); bx(s, (.9, .55, .5), (u, w, z + .75), 'steel', .02, a); [s.cyl(.07, .05, P(u + x, w + y, z + .07), 'black', rot=(90, 0, 0), seg=6) for x in (-.3, .3) for y in (-.2, .2)]
-litter(s, 60, lambda: (rnd.uniform(-69, -58), rnd.uniform(52, 88))); finish(s, 'Lot')
+for u, w in ((-59.6, 78.4), (-67.4, 53.)): g = G(u, w); s.cyl(.07, 4.6, P(u, w, g + 2.3), 'dark', seg=7, bevel=0); bx(s, (.5, .5, .2), (u, w, g + 4.7), 'dark', .04); s.ball(.16, P(u, w, g + 4.55), 'lamp', seg=8); O['lamps'].append([u, w, g + 4.4, 8., 2.2]); round_(u, w, .12, g, g + 3, see=1)
+for u, w, a in ((-58.4, 71.4, 30), (-66.8, 78.2, 110)): z = G(u, w); bx(s, (.9, .55, .5), (u, w, z + .75), 'steel', .02, a); [s.cyl(.07, .05, P(u + x, w + y, z + .07), 'black', rot=(90, 0, 0), seg=6) for x in (-.3, .3) for y in (-.2, .2)]
+litter(s, 60, lambda: (rnd.uniform(-69, -58), 52 + (rnd.uniform(52, 88) - 52) * .72)); finish(s, 'Lot')
 
 # Inside ----------------------------------------------------------------------------------------------------------------------------------------
 s = Shape(); e = .02
@@ -204,5 +209,5 @@ O['cabs'].append(dict(id='shop', at=[-73.9, cw - 1.15], look=[0, 1], y=Z))
 # the kitchen
 s = Shape(); u = -87.4; bx(s, (2.2, .08, 2.5), (u, W1 - .06, Z + 1.25), 'dark', .02); words(s, 'KITCHEN', .26, (u, W1 - .1, Z + 2.75), 'lamp', 180, .01); finish(s, 'Kitchen'); [finish((lambda q: (bx(q, (1.04, .06, 2.3), (u + o * .54, W1 - .12, Z + 1.18), 'steel', .02), s_ball(q, o)) and q)(Shape()), 'Flap_%d' % (o > 0), None, None, P(u + o * 1.06, W1 - .12, Z + 1.18)) for o in (-1, 1)] if 0 else None
 for o in (-1, 1): q = Shape(); bx(q, (1.04, .06, 2.3), (u + o * .54, W1 - .12, Z + 1.18), 'steel', .02); q.cyl(.17, .08, P(u + o * .54, W1 - .13, Z + 1.75), 'black', rot=(90, 0, A0), seg=14, bevel=0); finish(q, 'Flap_%d' % (o > 0), None, None, P(u + o * 1.06, W1 - .12, Z + 1.18))
-data['mouths'] += [dict(at=[-87.4, 53.4], out=[1, 0], what='pit'), dict(at=[-87.4, 77.1], out=[0, -1], what='kitchen'), dict(at=[-65.4, 86.4], out=[0, -1], what='lot')]
+data['mouths'] += [dict(at=[-87.4, 53.4], out=[1, 0], what='pit'), dict(at=[-87.4, 77.1], out=[0, -1], what='kitchen'), dict(at=[-65.6, 70.6], out=[0, -1], what='lot')]
 O['lamps'] += [[-86.3, w, Z + 1.35, 6.2, 1.5] for w in (60.6, 64.9, 68.6)] + [[u, W0 + 2.6, Z + 3.6, 5., 1.25] for u in (-75.6, -80.6, -86.2)] + [[-79., 74.6, Z + 3.6, 6., 1.3], [-73.9, 75.2, Z + 3.4, 5., 1.4], [-89.6, 54.6, Z + 2.9, 4.6, 1.3], [X1 + 2.4, MID - 4.4, Z + 3.4, 8., 2.6], [X1 + 2.4, MID + 4.4, Z + 3.4, 8., 2.6]]; O['cabs'].append(PILGRIM); O['lamps'] += [[-81., 74.4, Z + 3.9, 6., 1.15], [-83.4, 74.2, Z + 4., 6., 1.15]]; O['solids'] = data['solids']; O['bulbs'] = 3; json.dump(O, open(os.path.join(ROOT, 'deacon.json'), 'w')); export('models/deacon.glb'); print('DEACON', len(O['solids']), 'solids', [c['id'] for c in O['cabs']])

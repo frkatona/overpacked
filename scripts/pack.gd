@@ -4,7 +4,7 @@ extends RefCounted
 
 const W := 8
 const H := 6
-const BENCH := 8
+const BENCH := 14          # places to set things aside: not worn, but kept
 const OFFERS := 5
 ## How likely each rarity is in the shop, by round.
 const ODDS := [[80, 20, 0, 0], [70, 27, 3, 0], [58, 33, 9, 0], [47, 36, 16, 1], [38, 37, 22, 3], [32, 36, 26, 6], [27, 34, 29, 10], [23, 32, 31, 14], [20, 30, 32, 18], [18, 28, 32, 22]]
@@ -43,6 +43,47 @@ func place(t: Dictionary, where: Vector2i) -> bool:
 	var kept := t.duplicate(); kept.x = where.x; kept.y = where.y; things.append(kept)
 	return true
 func remove(t: Dictionary) -> void: things.erase(t)
+## What is in the way of this one there, or null if it can't go there whatever is moved.
+func in_the_way(t: Dictionary, where: Vector2i) -> Variant:
+	var out := []
+	for c in Items.cells(t.id, t.turns):
+		if not open.has(c + where): return null
+		var o: Variant = at(c + where)
+		if o != null and not out.any(func(q): return is_same(q, o)): out.append(o)
+	return out
+## Trading places: where everything in the way of t would go if t went there. from is where t was taken: {kind = "pack", x, y, turns} or {kind = "bench", i}; t itself is in the hand.
+## Each moves into the space t has left, as it lies if it can and turned if it can't. What it says is [{t, x, y, turns}] or [{t, i}], and [] if it can't be done.
+func swap_plan(t: Dictionary, where: Vector2i, from: Dictionary) -> Array:
+	var others: Variant = in_the_way(t, where); if others == null or others.is_empty(): return []
+	if from.get("kind") == "bench": return [{t = others[0], i = from.i}] if others.size() == 1 and bench[from.i] == null else []
+	if from.get("kind") != "pack": return []
+	var free := {}; for c in open: free[c] = true
+	for o in things: if not others.any(func(q): return is_same(q, o)): for c in cells_of(o): free.erase(c)
+	for c in Items.cells(t.id, t.turns): free.erase(c + where)
+	var left := {}; for c in Items.cells(t.id, from.turns): left[c + Vector2i(from.x, from.y)] = true
+	others = others.duplicate(); others.sort_custom(func(a, b): return Items.cells(a.id, 0).size() > Items.cells(b.id, 0).size()); return _settle(others, free, left, Vector2i(from.x, from.y) - where)
+func _settle(others: Array, free: Dictionary, left: Dictionary, shift: Vector2i) -> Array:
+	if others.is_empty(): return []
+	var o: Dictionary = others[0]; var tries := []
+	for n in 4:
+		var turns: int = (int(o.turns) + n) % 4; var cells := Items.cells(o.id, turns)
+		for y in H: for x in W:
+			var w := Vector2i(x, y); var all_ := true; var in_left := 0
+			for c in cells: all_ = all_ and free.has(c + w); in_left += int(left.has(c + w))
+			if all_ and in_left > 0: tries.append([n * 100 - in_left * 20 + (w - Vector2i(o.x, o.y) - shift).length(), w, turns])   # as it lies, in as much of the space as it can, and in the same corner
+	tries.sort_custom(func(a, b): return a[0] < b[0])
+	for q in tries:
+		var rest := free.duplicate(); for c in Items.cells(o.id, q[2]): rest.erase(c + q[1])
+		var more := _settle(others.slice(1), rest, left, shift)
+		if others.size() == 1 or not more.is_empty(): return [{t = o, x = q[1].x, y = q[1].y, turns = q[2]}] + more
+	return []
+func swap(t: Dictionary, where: Vector2i, from: Dictionary) -> bool:
+	var plan := swap_plan(t, where, from); if plan.is_empty(): return false
+	for q in plan:
+		things = things.filter(func(o): return not is_same(o, q.t))
+		if q.has("i"): bench[q.i] = {id = q.t.id, level = q.t.level, turns = q.t.turns}
+	for q in plan: if q.has("x"): q.t.x = q.x; q.t.y = q.y; q.t.turns = q.turns; things.append(q.t)
+	return place(t, where)
 ## The same item at the same level under the pointer, which this one can be pressed onto.
 func twin(t: Dictionary, cell: Vector2i) -> Variant:
 	var o: Variant = at(cell)
@@ -71,6 +112,18 @@ func empty_cells() -> int:
 	var used := 0
 	for t in things: used += Items.cells(t.id, t.turns).size()
 	return open.size() - used
+
+# What does something for what ---------------------------------------------------------
+
+const DOES := {dmg = "damage", burn = "burn", crit = "crits", block = "block", ring = "ring", power = "power", time = "quicker", tire = "less tiring", every = "sooner"}
+## What a does for b while they touch, in few words, or "" for nothing.
+static func helps(a: Dictionary, b: Dictionary) -> String:
+	var A: Dictionary = Items.ALL[a.id]; var B: Dictionary = Items.ALL[b.id]; var out := PackedStringArray()
+	for g in A.get("gives", []):
+		if not g.to in B.tags or not ["sword", "shield", "timer"].any(func(k): return B.has(k)): continue
+		var n: float = (g.add if g.has("add") else g.mul) * Items.power(a.get("level", 1)); out.append(("%d%% %s" if n < 0. else "+%d%% %s") % [absi(roundi(n * 100.)), DOES[g.key]] if g.has("mul") or g.key in ["crit", "block"] else "Rings" if g.key == "ring" else "+%d %s" % [roundi(n), DOES[g.key]])
+	for g in B.get("per", []): if g.from in A.tags: out.append("+%d %s" % [roundi(g.add * Items.power(b.get("level", 1))), DOES[g.key]])
+	return ", ".join(out)
 
 # What it all adds up to ----------------------------------------------------------
 
