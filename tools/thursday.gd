@@ -147,3 +147,29 @@ func _film() -> void:
 	# and the sign, from both sides
 	put(G(-30., 78.)); await cam(T(-31.4, 63.6, -3.6), T(-36., 66.8, -3.), T(-37.4, 64.9, -3.5), T(-35.1, 67., -2.8), 4., 58.); print("FILM ends ", Engine.get_frames_drawn()); through = true
 func turn_to(to: float, long: float) -> void: var a := g.yaw as float; var t := 0.; while t < long: hold(); t += get_process_delta_time(); g.yaw = lerp_angle(a, to, smoothstep(0., 1., t / long)); h.look = g.yaw; h.yaw = g.yaw; h.move = Vector2.ZERO; await get_tree().process_frame
+## Every place a knight fits, whether anybody can get out of it again, and whether it's inside something one can see:  --thu=holes [--only=u0,u1,w0,w1] [--fine=.2]
+func _holes() -> void:
+	clear(); g.monsters.clear(); put(G(-30., 57.)); await secs(.6); var o: PackedFloat64Array = str(Net.args.get("only", "-44,-16,80,95")).split_floats(","); var fine := float(Net.args.get("fine", ".2")); var y0 := -6.; var n := Vector3i(int((o[1] - o[0]) / fine), int(9. / fine), int((o[3] - o[2]) / fine)); h.collision_layer = 0
+	var seen: Node = g.arena.thursday; var body := StaticBody3D.new(); body.collision_layer = 1 << 20; body.collision_mask = 0; g.add_child(body)   # what one sees, as something to be felt
+	for m: MeshInstance3D in seen.find_children("*", "MeshInstance3D", true, false): if m.mesh and m.mesh.get_surface_count() and not m.name.begins_with("Bulb") and not m.name.begins_with("Sill") and m.is_visible_in_tree(): var c := CollisionShape3D.new(); c.shape = m.mesh.create_trimesh_shape(); if c.shape: (c.shape as ConcavePolygonShape3D).backface_collision = true; body.add_child(c); c.global_transform = m.global_transform
+	await get_tree().physics_frame; await get_tree().physics_frame; var space := g.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D; var q := PhysicsShapeQueryParameters3D.new(); var s := CapsuleShape3D.new(); s.radius = .3; s.height = 1.3; q.shape = s; q.collision_mask = 5; var p := PhysicsShapeQueryParameters3D.new(); var s2 := CapsuleShape3D.new(); s2.radius = .2; s2.height = .9; p.shape = s2; p.collision_mask = 1 << 20
+	var free := PackedByteArray(); free.resize(n.x * n.y * n.z); var i := 0
+	for x in n.x: for z in n.z:
+		var l := Vector2(o[0] + (x + .5) * fine, o[2] + (z + .5) * fine); var low := Town.ground(l)
+		for y in n.y:
+			var at_ := Town.world(l, y0 + y * fine); if at_.y > low - .1: q.transform = Transform3D(Basis(), at_ + Vector3.UP * .69); if space.intersect_shape(q, 1).is_empty(): p.transform = Transform3D(Basis(), at_ + Vector3.UP * .75); free[i] = 1 if space.intersect_shape(p, 1).is_empty() else 2
+			i += 1
+	var f := FileAccess.open("%s/holes.bin" % Net.args.dir, FileAccess.WRITE); f.store_buffer(free); f.close(); print("UNDER holes ", n, " ", o, " ", fine); through = true
+## Dropped all over the library's stairs, its porch and its roof: whoever lands there stands on what one sees, and gets down to the street again:  --thu=stoop [--only=l|r|roof]
+func _stoop() -> void:
+	clear(); g.monsters.clear(); var only: String = Net.args.get("only", ""); var at_ := []; var mid := -29.9
+	for o in [-1, 1]: if only == "" or only == ("l" if o > 0 else "r"): for r in [3.1, 3.7, 4.5, 5.3, 6.1]: for w in [85.35, 85.7, 86.6, 87.45, 87.9, 88.2]: at_.append([mid + o * r, w, -1.9])
+	if only in ["", "roof"]: for u in [-32.6, -31.4, -29.9, -28.4, -27.2]: for w in [90.4, 91.6, 92.9, 93.8, 94.5]: at_.append([u, w, 4.4])
+	var in_ := []; var stuck := []
+	for q in at_:
+		put(T(q[0], q[1], q[2])); h.velocity = Vector3.ZERO; await secs(1.1); hold(); var l := Town.local(h.position); var y := h.position.y; var r := absf(l.x - mid)
+		var least := -1.4 if q[2] > 0. else -5.2 + (2. * clampf((6.5 - r) / 3.54, 0., 1.) - .12 if l.y > 85.6 and r > 2.9 and r < 6.5 else 0.)
+		if y < least and l.y < 95.: in_.append([snappedf(l.x, .1), snappedf(l.y, .1), snappedf(y, .1)])
+		if not await run_to(Vector2(mid + (0. if q[2] > 0. else signf(q[0] - mid) * 4.6), 82.6), 1.2, 4., true): stuck.append([q[0], q[1], Town.local(h.position).snappedf(.1), snappedf(h.position.y, .1)])
+	check("whoever lands on the library stands on it (%d places)" % at_.size(), in_.is_empty(), in_); check("and gets down to the street", stuck.is_empty(), stuck); through = true
+func _steps() -> void: clear(); put(G(-30., 57.)); await secs(1.); await from2(T(-20.6, 83.2, .6), T(-26., 87., -4.), "a_side", 66.); await from2(T(-22.2, 86.6, -2.9), T(-27.4, 86.8, -3.2), "b_up", 66.); await from2(T(-28.6, 86.4, -1.2), T(-24., 87., -4.6), "c_down", 66.); through = true

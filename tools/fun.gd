@@ -570,3 +570,21 @@ func _film4() -> void:
 	held_off(tail); await secs(.3); d.leave(); await cam(F(-59.6, 92.6, 2.5), F(-65., 84.6, 1.3), F(-61.6, 91.4, 2.1), F(-65.4, 85., 1.4), 4.5, 74.); print("FILM ends ", Engine.get_frames_drawn()); through = true
 func held_off(on: Loft.Tail) -> void: on.press(_mouse_up(), false, -1)
 func _mouse_up() -> InputEventMouseButton: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; return e
+## The possum's voice trembles on a note that is held, and its jaw with it:  --fun=tremble
+func _tremble() -> void:
+	clear(); g.monsters.clear(); var d := dea(); var l := lof(); put(F(-64., 86., .06), 0.); hold(); await secs(.5); stand("tail"); d.use(h); await secs(.8); var tail: Loft.Tail = d.on; var jaw: Node3D = tail._parts.Jaw_; d.point = Vector2(.5, 0.); var home: Basis = (jaw.get_meta("home") as Transform3D).basis.inverse(); var wide := func() -> float: return (jaw.basis * home).orthonormalized().get_rotation_quaternion().get_angle()
+	var take := func(long: float, each: Callable) -> Array:
+		var out := []; var t := 0.; while t < long: each.call(t); await get_tree().process_frame; t += get_process_delta_time(); var q := l.voices.filter(func(v): return v.inst == Loft.TAIL and v.held); if not q.is_empty(): out.append([t, 12. * log(q[0].p.pitch_scale) / log(2.) + q[0].base, wide.call(), q[0].turn, q[0].vib])
+		return out
+	var none := func(_t: float) -> void: hold()
+	tail.down("t", Loft.TAIL, tail.pitch(), .8); var a: Array = await take.call(2.8, none); var of := func(rows: Array, k: int) -> Array: return rows.map(func(r): return r[k])
+	var first := a.filter(func(r): return r[0] < .28); var late := a.filter(func(r): return r[0] > 1.5); var p: Array = of.call(late, 1); var mid := 0.; for x in p: mid += x / p.size()
+	check("it begins as a plain note", absf(of.call(first, 1).max() - 75.) < .03 and absf(of.call(first, 1).min() - 75.) < .03, [of.call(first, 1).min(), of.call(first, 1).max()]); check("held, it goes a good third of a semitone either way", p.max() - 75. > .3 and p.max() - 75. < .42 and 75. - p.min() > .3 and 75. - p.min() < .42, [p.min(), p.max()]); check("round the note itself", absf(mid - 75.) < .05, mid)
+	var rate: float = (late[-1][3] - late[0][3]) / TAU / (late[-1][0] - late[0][0]); check("between five and six times a second", rate > 5. and rate < 6., rate)
+	var j: Array = of.call(late, 2); var jm := 0.; for x in j: jm += x / j.size()
+	var both := 0.; var pp := 0.; var jj := 0.; for r in late: both += (r[1] - mid) * (r[2] - jm); pp += (r[1] - mid) ** 2.; jj += (r[2] - jm) ** 2.
+	check("the jaw goes with it", both / sqrt(pp * jj) > .8, both / sqrt(pp * jj)); check("so that one sees it", rad_to_deg(j.max() - j.min()) > 10., rad_to_deg(j.max() - j.min())); check("and never through its own face", j.min() > .05 and j.max() < .7, [j.min(), j.max()])
+	for up in [true, false]: await until(func(): hold(); var q := l.voices.filter(func(v): return v.inst == Loft.TAIL and v.held); return not q.is_empty() and (sin(q[0].turn) > .93) == up and (sin(q[0].turn) < -.93) != up, 1.); await photo_("jaw_%s" % ("wide" if up else "narrow"))
+	var slid: Array = await take.call(.9, func(t: float) -> void: hold(); d.point.x = .5 - t * .8); check("sliding, it doesn't", slid[-1][4] < .05, slid[-1][4]); a = await take.call(1.6, none); check("and does again where it stops", a[-1][4] > .9, a[-1][4])
+	tail.held_.erase("t"); l.play(Loft.TAIL, false, tail.now_); await secs(.6); check("the mouth is shut when it's done", wide.call() < .01 and l.sounding(Loft.TAIL).is_empty(), wide.call())
+	l._do("somebody", Loft.TAIL, true, 70., .8); await secs(1.6); var o: Dictionary = l.voices.filter(func(v): return v.key.begins_with("somebody"))[0]; check("others are heard so too", o.vib > .9, o.vib); l._do("somebody", Loft.TAIL, false, 70., 0.); await secs(.3); d.leave(); through = true

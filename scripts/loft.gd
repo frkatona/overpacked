@@ -16,6 +16,7 @@ const SPEEDS := [72, 84, 96, 108, 120, 138, 160]
 const TAPE := 16.            # beats the angel writes down at a time
 const TAPES := 4
 const STEPS := 16; const ROWS := 8
+const VIBRATO := .38         # how far the possum goes either way, in semitones
 
 var deacon: Deacon
 var game: Node
@@ -76,7 +77,7 @@ func _start(key: String, inst: int, pitch: float, vel: float) -> void:
 	for v in voices: if not v.p.playing: best = v; break
 	if best.is_empty(): for v in voices: if best.is_empty() or int(v.held) * 100. + v.level - v.age * .1 < int(best.held) * 100. + best.level - best.age * .1: best = v
 	var near := 0; if inst != DRUMS: near = set_[1].reduce(func(a, b): return a if absf(a - pitch) <= absf(b - pitch) else b)
-	var p: AudioStreamPlayer3D = best.p; p.stream = Sfx._all["%s_%d" % [set_[0], int(pitch) if inst == DRUMS else near]]; p.pitch_scale = 1. if inst == DRUMS else pow(2., (pitch - near) / 12.); p.global_position = place_of(inst, pitch); best.merge({key = key, inst = inst, pitch = pitch, base = near, want = vel, level = 0. if hold else vel, age = 0., held = hold, gain = set_[2]}, true)
+	var p: AudioStreamPlayer3D = best.p; p.stream = Sfx._all["%s_%d" % [set_[0], int(pitch) if inst == DRUMS else near]]; p.pitch_scale = 1. if inst == DRUMS else pow(2., (pitch - near) / 12.); p.global_position = place_of(inst, pitch); best.merge({key = key, inst = inst, pitch = pitch, base = near, want = vel, level = 0. if hold else vel, age = 0., held = hold, gain = set_[2], rest = pitch, still = 0., vib = 0., turn = 0.}, true)
 	p.volume_db = linear_to_db(maxf(.0001, best.level * best.gain * Sfx.sound)); p.play()
 	if inst == HENS: Sfx.play("peck", p.global_position, .25 * vel, pow(2., (pitch - 66.) / 24.))
 func _stop(key: String) -> void: for v in voices: if v.key == key and v.held: v.held = false; v.want = 0.
@@ -87,8 +88,14 @@ func _tend(dt: float) -> void:
 		v.age += dt
 		if not v.inst in [HENS, TAIL]: continue
 		v.level = move_toward(v.level, v.want, dt * (1. / .018 if v.want > v.level else 1. / .11)); var wob := .16 * smoothstep(.3, .9, v.age) * sin(v.age * 34.) if v.inst == HENS else 0.
-		if v.inst == TAIL and v.has("to"): v.pitch = lerpf(v.pitch, v.to, 1. - exp(-dt * 45.))
-		v.p.pitch_scale = pow(2., (v.pitch + wob - v.base) / 12.); v.p.volume_db = linear_to_db(maxf(.0001, v.level * v.gain * Sfx.sound)); if not v.held and v.level <= .001: v.p.stop()
+		if v.inst == TAIL and v.has("to"): v.pitch = lerpf(v.pitch, v.to, 1. - exp(-dt * 45.)); wob = _vibrato(v, dt)
+		v.p.pitch_scale = pow(2., (v.pitch + wob - v.base) / 12.); v.p.volume_db = linear_to_db(maxf(.0001, v.level * v.gain * (1. + .3 * wob if v.inst == TAIL else 1.) * Sfx.sound)); if not v.held and v.level <= .001: v.p.stop()
+## A note that stays where it is begins to tremble, as a singer's does: not at once, wider and a little quicker the longer it's held, and no more as soon as the glove goes on to another. In semitones; v.vib is how much of it
+## there is and v.turn where in its swing it is, by which the jaw goes too (Tail.show_).
+func _vibrato(v: Dictionary, dt: float) -> float:
+	var rest: float = lerpf(v.get("rest", v.to), v.to, 1. - exp(-dt * 7.)); v.rest = rest; v.still = v.get("still", 0.) + dt if absf(v.to - rest) < .3 else 0.
+	var want := smoothstep(.28, 1.1, v.still); v.vib = move_toward(v.get("vib", 0.), want, dt * (9. if want < v.get("vib", 0.) else 3.)); v.turn = v.get("turn", 0.) + dt * TAU * lerpf(4.9, 5.7, v.vib) if v.vib > 0. else 0.
+	return VIBRATO * v.vib * sin(v.turn)
 ## One thing somebody has done on an instrument. on: 1 struck, 0 let go. Whatever goes on and on (the tail) says 1 again and again.
 func _do(from: String, inst: int, on: bool, pitch: float, vel: float) -> void:
 	var key := "%s:%d:%d" % [from, inst, 0 if inst == TAIL else roundi(pitch)]; log_.append([Net.now(), from, inst, pitch, on]); if log_.size() > 600: log_ = log_.slice(300)
@@ -331,7 +338,7 @@ class Hens extends Instrument:
 ## No keys and no frets: where the glove is is what it sings. The right button lends it some.
 class Tail extends Instrument:
 	const WAYS := [.2, .3, .45, .65, 1., 1.4, 2., 2.8]; var reach := 4; var turned := 9.   # how far the glove goes for as much of the mouse: the wheel changes it, here and nowhere else
-	var frets := false; var now_ := 60.; var loud_ := 0.; var _told := 0.; var glove := Vector2(0, 1.3)
+	var frets := false; var now_ := 60.; var loud_ := 0.; var _told := 0.; var glove := Vector2(0, 1.3); var jaw := 0.
 	func made() -> void: for n in ["Jaw_", "Glove"]: part(n)
 	func pitch() -> float:
 		var p := 66. + d.point.x * 18.; if not frets: return p
@@ -359,7 +366,8 @@ class Tail extends Instrument:
 		hits = minf(hits, most)
 	func show_(dt: float) -> void:
 		var s := loft.voices.filter(func(q): return q.inst == Loft.TAIL and q.held); var on := not s.is_empty(); loud_ = move_toward(loud_, (s[0].want if on else 0.), dt * 9.); var x: float = d.point.x * 1.8 if not demo else ((s[0].pitch - 66.) / 18. * 1.8 if on else 1.2 * sin(Net.now() * .3)); glove = glove.lerp(Vector2(x, 1.34 + (.16 * _loud() if not demo else .1)), 1. - exp(-dt * 20.))
-		put(_parts.Glove, v(glove.x, 1.7, glove.y), Basis(Vector3.BACK, .12 * sin(Net.now() * 9.) * loud_)); put(_parts.Jaw_, v(0, 1.95, 1.84 - .2 * loud_), Basis(Vector3.RIGHT, .4 * loud_))
+		var wag: float = s[0].vib * sin(s[0].turn) if on else 0.; jaw = clampf(loud_ * (1. + .75 * wag), 0., 1.6)   # wider as the note goes up, and nearly shut as it comes down, with what one hears
+		put(_parts.Glove, v(glove.x + .03 * wag, 1.7, glove.y), Basis(Vector3.BACK, .12 * sin(Net.now() * 9.) * loud_)); put(_parts.Jaw_, v(0, 1.95, 1.84 - .2 * jaw), Basis(Vector3.RIGHT, .4 * jaw))
 	func tune() -> Array: return [[0, 60, 2], [2, 64, 2], [4, 67, 2], [6, 65, 1], [7, 64, 1], [8, 62, 2], [10, 65, 2], [12, 64, 1], [13, 62, 1], [14, 60, 2]]
 	func title() -> String: var p := pitch(); var c := roundi((p - roundf(p)) * 100.); return "%s %s" % [Loft.name_of(p), "" if absi(c) < 4 else "%+d" % c]
 	func hints() -> Array: return [[["mouse1"], "note"], [["updown"], "loud"], [["mouse2"], "smooth" if frets else "frets"], [["wheel"], "speed"]] + LAST if not Hands.pad else [[["{yes}"], "note"], [["{move}"], "loud"], [["{turn}"], "smooth" if frets else "frets"]] + LAST_PAD

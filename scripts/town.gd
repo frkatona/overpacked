@@ -339,6 +339,7 @@ func _shapes(body: Node3D, see: Node3D) -> void:
 		var to: Node3D = see if s.has("see") else body
 		if s.k == "round": var c := CylinderShape3D.new(); c.radius = s.r; c.height = s.y1 - s.y0; _put(to, c, world(Vector2(s.u, s.w), (s.y0 + s.y1) / 2.))
 		else: var b := BoxShape3D.new(); b.size = Vector3(s.u1 - s.u0, s.y1 - s.y0, s.w1 - s.w0); _put(to, b, world(Vector2((s.u0 + s.u1) / 2., (s.w0 + s.w1) / 2.), (s.y0 + s.y1) / 2.))
+	for e in [data, thu]: for q in e.get("hulls", []): _hull(see, q)
 	for d in data.decks: _deck_shape(d, body, see)
 	var o: Dictionary = data.boards.duplicate(); o.rail = 1; o.more = .55; _deck_shape(o, body, see)
 	# the skin over the hoops, which is open at both ends
@@ -360,7 +361,7 @@ func _deck_shape(d: Dictionary, body: Node3D, see: Node3D) -> void:
 				for k in 2: var fr := float(i + k) / n; var v := Vector2.from_angle(deg_to_rad(lerpf(d.a0, d.a1, fr))); var y := lerpf(d.y0, d.y1, fr); for r in [d.r + d.wide + .02, d.r + d.wide + .1]: var l: Vector2 = Vector2(d.u, d.w) + v * r; rail.append([l.x, l.y, y]); rail.append([l.x, l.y, y + .95])
 				_hull(see, pts); if i > 1: _hull(see, rail)
 		"span":
-			var n := _long(d); var more: float = d.get("more", .1) / n; var pts := []; for e in [[-more, d.a[2]], [1. + more, d.b[2]]]: for s in [-1., 1.]: var l := _spot(d, e[0], s * d.wide / 2.); pts.append([l.x, l.y, e[1]]); pts.append([l.x, l.y, e[1] - .2])
+			var n := _long(d); var more: float = d.get("more", .1) / n; var pts := []; for e in [[-more, d.a[2]], [1. + more, d.b[2]]]: for s in [-1., 1.]: var l := _spot(d, e[0], s * d.wide / 2.); pts.append([l.x, l.y, e[1]]); pts.append([l.x, l.y, d.get("base", e[1] - .2)])   # stone goes all the way down, boards don't
 			_hull(see if d.get("name", "") == "AB" else body, pts)
 			if d.has("rail"): for s in [-1., 1.]: _hull(see, _rail(d, s))
 func _rail(d: Dictionary, s: float) -> Array:
