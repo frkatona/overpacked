@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overpacked: state and direction</title>
+<!--
+  Kept up to date by hand, a little with every version:
+    State      the facts at the top, "What's in it", and what has been tested
+    Direction  move things between the lists as they are decided or done
+    Map        python concepts/map/map.py   draws both maps again from the game's own files
+    Prompts    add the new ones at the top, word for word. Leave out real addresses, passwords and secrets: this repository is public
+-->
+<style>
+:root { color-scheme: light; --ink: #1a0b38; --soft: #5a4d73; --paper: #fff8e6; --card: #ffffff; --line: #d9cdb4; --red: #c8203f; --gold: #ffd84a; --teal: #0f7a68; --night: #1a0b38; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+header { background: var(--night); }
+header img { display: block; width: 100%; height: clamp(120px, 22vw, 300px); object-fit: cover; image-rendering: pixelated; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { background: var(--night); position: sticky; top: 0; z-index: 5; }
+[role=tablist] { display: flex; gap: 6px; overflow-x: auto; padding-top: 10px; }
+[role=tab] { flex: none; font: inherit; font-weight: 700; color: #fff3d0; background: #3a216e; border: 0; padding: 9px 18px; cursor: pointer; clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px); }
+[role=tab]:hover { background: #55349b; }
+[role=tab][aria-selected=true] { background: var(--paper); color: var(--ink); }
+[role=tab]:focus-visible { outline: 3px solid var(--gold); outline-offset: -5px; }
+main.wrap { padding-top: 32px; padding-bottom: 72px; }
+td ul { margin: 0; padding-left: 1.2em; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4em; font-weight: 800; }
+h2 { font-size: 1.3rem; line-height: 1.25; margin: 2.2em 0 .6em; font-weight: 800; }
+h3 { font-size: 1.05rem; margin: 1.6em 0 .3em; }
+p, ul, ol { margin: 0 0 1em; max-width: 68ch; }
+li { margin: .3em 0; }
+a { color: #6a2bc0; }
+code { font: .88em/1.4 Consolas, ui-monospace, monospace; background: #f1e7cd; padding: .1em .35em; border-radius: 3px; overflow-wrap: anywhere; }
+.lead { font-size: 1.12rem; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 1.2em; background: var(--card); }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border: 1px solid var(--line); }
+th { font-weight: 700; }
+thead th { background: #f1e7cd; }
+.facts th { width: 11em; background: #f1e7cd; }
+.scroll { overflow-x: auto; }
+.rounds { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; list-style: none; margin: 0 0 1em; padding: 0; max-width: none; }
+.rounds li { margin: 0; padding: 8px 4px; text-align: center; background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--teal); font-size: .82rem; line-height: 1.25; }
+.rounds b { display: block; font-size: 1.3rem; }
+.rounds .wed { border-top-color: #3f6fd1; } .rounds .thu { border-top-color: #6d6a78; } .rounds .boss { border-top-color: var(--red); }
+figure { margin: 0 0 2em; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width: 75ch; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 1.4em 0; }
+.shots figure { margin: 0; } .shots img { aspect-ratio: 16/9; object-fit: cover; }
+.prompt { border-left: 5px solid var(--gold); background: var(--card); padding: 12px 18px 14px; margin: 0 0 14px; }
+.prompt.small { border-left-color: var(--line); }
+.prompt .meta { font-size: .87rem; color: var(--soft); margin: 0 0 .3em; max-width: none; }
+.prompt blockquote { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt .led { font-size: .93rem; margin: .5em 0 0; color: var(--teal); }
+.day { margin-top: 1.8em; }
+@media (max-width: 700px) { body { font-size: 16px; } header img { height: auto; } .rounds { grid-template-columns: repeat(5, 1fr); } .facts th { width: 7.5em; } [role=tab] { padding: 9px 13px; } }
+@media print { nav { display: none; } [role=tabpanel][hidden] { display: block !important; } }
+</style>
+</head>
+<body>
+<header><img src="itch/banner.png" alt="Overpacked, in cut-out letters over a railway yard at dusk"></header>
+<nav aria-label="Sections"><div class="wrap" role="tablist">
+<button role="tab" id="t-state" aria-controls="state" aria-selected="true">State</button>
+<button role="tab" id="t-direction" aria-controls="direction" aria-selected="false" tabindex="-1">Direction</button>
+<button role="tab" id="t-map" aria-controls="map" aria-selected="false" tabindex="-1">Map</button>
+<button role="tab" id="t-prompts" aria-controls="prompts" aria-selected="false" tabindex="-1">Prompts</button>
+</div></nav>
+<main class="wrap">
+
+<section role="tabpanel" id="state" aria-labelledby="t-state">
+<h1>Where the game is</h1>
+<p class="lead">Overpacked is a co-op backpack battler and 3D platformer for one to four players. You pack a bag, then fight rounds of feral lost luggage with whatever is in it. Version 0.19.0 can be played from the first round to the last boss. Playing together on two computers is still untested.</p>
+<table class="facts">
+<tr><th scope="row">Version</th><td>0.19.0, 29 December 2026: evenings between the rounds, a skill tree, gentler impact frames. It can't join games of 0.18.0 or older.</td></tr>
+<tr><th scope="row">Get it</th><td><a href="https://akatona.itch.io/overpacked">itch.io</a> (Windows), <a href="https://github.com/frkatona/overpacked">source on GitHub</a></td></tr>
+<tr><th scope="row">Made with</th><td>Godot 4.7, Blender, and Epic Online Services for playing together</td></tr>
+<tr><th scope="row">More detail</th><td><a href="README.md">README.md</a> for controls, how things work and every test; <a href="UPPER-ROOM.md">UPPER-ROOM.md</a> for the arcade's design</td></tr>
+</table>
+
+<h2>Ten rounds</h2>
+<ol class="rounds">
+<li><b>1</b>Yard</li><li><b>2</b>Yard</li><li><b>3</b>Yard</li><li class="wed"><b>4</b>Wednes&shy;day</li><li class="boss"><b>5</b>Ward&shy;robe</li><li><b>6</b>Yard</li><li class="thu"><b>7</b>Thurs&shy;day</li><li class="wed"><b>8</b>Wednes&shy;day</li><li class="thu"><b>9</b>Thurs&shy;day</li><li class="boss"><b>10</b>The last fight</li>
+</ol>
+<p>Everybody shares three lives. After round 10 you can go on. In any round without a boss of its own, the small wardrobe in the yard leads to a winter clearing and a lion instead.</p>
+
+<h2>What's in it</h2>
+<div class="shots">
+<figure><img src="screenshots/high_line_a_arch.png" alt="The yard from above, with the high line crossing it on an iron arch"><figcaption>The yard, with the high line crossing over it.</figcaption></figure>
+<figure><img src="screenshots/evening_yard.png" alt="The yard at dusk, with the clerk and Mrs. Stamps at their counters between two buildings"><figcaption>The evening before a round.</figcaption></figure>
+<figure><img src="screenshots/skills.png" alt="The skill tree: four drawers with six forms each, some of them filled in"><figcaption>Your file: four drawers of skills.</figcaption></figure>
+<figure><img src="screenshots/packing_links.png" alt="The packing table, with dashed frames round the items that would help the sword"><figcaption>The packing table, showing what would help the sword.</figcaption></figure>
+<figure><img src="screenshots/choir_loft_a_hens.png" alt="The Henarmonium, two rows of hens over a drawing of piano keys"><figcaption>The Henarmonium, in the Choir Loft.</figcaption></figure>
+</div>
+<ul>
+<li><b>Evenings.</b> Between rounds nothing attacks and the whole map is open. Mrs. Stamps sells and packs, Mr. Loomis has the skill tree, and a bell starts the round. Three of 24 lost things lie about each time.</li>
+<li><b>Skills.</b> 24 in four branches: crowds, standing firm, getting about, and good company. A point for every round won, and taking one back is free.</li>
+<li><b>Packing.</b> 35 items that work on what they touch, twins that press into better ones, swapping places, 14 places to set things aside, and stitches that sew on more room.</li>
+<li><b>Fighting.</b> Swings timed to a beat, parries, clasps that burst, four grips with their own combos, attacks in the air by direction, and seven finishers.</li>
+<li><b>Bosses.</b> The Wardrobe in round 5, a last fight in three acts, and a lion that turns into two.</li>
+<li><b>Places.</b> The yard and the station under it, two streets, a shrine that saves your place, a railway you can drive, and an arcade with three rooms. All of them are on the <a href="#map">map</a>.</li>
+<li><b>The arcade.</b> Whack-a-mole, ski ball, a claw, a kangaroo beat 'em up for four, a 48-metre Rube Goldberg ski ball slope, five overbuilt classics, and six instruments everybody can hear.</li>
+<li><b>Story.</b> Dell, Mr. Loomis, Mrs. Stamps and the Wardrobe, in typed-out conversations between rounds.</li>
+<li><b>Playing together.</b> Public or code-only games through Epic, voice chat, a new host when the old one is gone, and a way back in after a crash.</li>
+<li><b>Controls.</b> Keyboard and mouse or a controller. The prompts follow whichever was used last.</li>
+</ul>
+
+<h2>What has been tested</h2>
+<p>Every test listed here was run by a program, on one PC.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Passed for 0.19.0</th><th scope="col">Passed earlier, not repeated since</th><th scope="col">Not tested yet</th></tr></thead>
+<tbody><tr>
+<td><ul><li>Packing, menus and prompts</li><li>Rounds, the last fight, the wardrobe and the shrine, played alone</li><li>Yard, station, trains, Wednesday and Thursday</li><li>Most of the arcade, and most of the Choir Loft</li><li>The evening, every skill, and every place a lost thing can lie</li><li>Feet that keep up with the ground while blocking or swinging</li><li>The sword-timing tests</li><li>Signing in to Epic, opening a game and finding it by code</li><li>Three copies on one PC: an evening together, the host leaving during one, the streets, the kangaroos, and the shared shrine candle</li></ul></td>
+<td><ul><li>Three copies in the arcade's race, the band and the long ski ball slope</li><li>Full plays of the five Upper Room games</li></ul></td>
+<td><ul><li>Two real PCs joined through Epic</li><li>Two people talking, or a real microphone</li><li>A real controller</li><li>People playing, so whether it's fun, fair or too hard. With skills a simple bot won 6 games in 8, against 2 in 8 without, so it may now be too easy</li><li>The instruments judged by ear</li><li>Building the game from a fresh copy of the GitHub source</li></ul></td>
+</tr></tbody></table></div>
+
+<h2>Known limits</h2>
+<ul>
+<li>Two people playing music freely hear each other about 0.15 to 0.25 seconds late. Loops stay together for everyone.</li>
+<li>At four of the five Upper Room games, friends looking on see you standing there but not your actual game.</li>
+<li>The round 10 boss is too wide for the arcade's inner doorways.</li>
+<li>Each player's own copy decides what hits them. That suits friends, and a stranger could cheat.</li>
+<li>The Epic secret is inside every download, as it has to be. What it's allowed to do is set on Epic's side.</li>
+</ul>
+</section>
+
+<section role="tabpanel" id="direction" aria-labelledby="t-direction" hidden>
+<h1>Where it's going</h1>
+<p class="lead">So far the direction has come one request at a time. This page keeps what those requests have settled apart from what is only suggested.</p>
+
+<h2>Settled by your requests</h2>
+<ul>
+<li><b>Friends against luggage.</b> Co-op for one to four, in rounds, with swords, shields and a bag to pack.</li>
+<li><b>An 8-bit mystery.</b> Heavy outlines, flat figures and loud colour schemes that change with the rounds. You chose this over six other looks.</li>
+<li><b>Loud menus.</b> Cut paper, lots of feedback, little distorted jingles.</li>
+<li><b>Absurd and literary.</b> Characters after types from American fiction. The boss is mostly serious, and funniest when it has read too much.</li>
+<li><b>Fast fights, slow evenings.</b> The fights stay quick and in one place. Between them there's time and a reason to wander.</li>
+<li><b>Fighting has a rhythm.</b> Timing and direction are rewarded, and hammering away still works.</li>
+<li><b>Real places, redrawn.</b> Built after photos and streets, with real names, numbers and addresses left out.</li>
+<li><b>Side attractions are real games.</b> The arcade follows principles of fun, with the reasons written down, and its instruments can really be played.</li>
+<li><b>You decide who can see it.</b> You switch the itch page between public and restricted yourself.</li>
+</ul>
+
+<h2>Suggested next</h2>
+<p>Nothing is scheduled. These are Claude's suggestions, most useful first.</p>
+<ol>
+<li><b>Play it on two PCs over Epic.</b> Host, join by code, talk, then have the host leave. Everything about playing together rests on this.</li>
+<li><b>Watch somebody play.</b> <a href="UPPER-ROOM.md">UPPER-ROOM.md</a> lists what to look for in the arcade, and what to change if you see it.</li>
+<li><b>Listen to the Choir Loft</b>, and try a real controller and microphone.</li>
+<li><b>Check the Epic client policy.</b> It should be <code>Peer2Peer</code>, <code>GameClient</code> or a custom one, with "User required" ticked, and never <code>TrustedServer</code>.</li>
+<li><b>Play a few whole games with skills</b>, and say if it has become too easy. The luggage can be made tougher to match.</li>
+<li><b>Build once from a fresh copy of the GitHub source.</b></li>
+</ol>
+
+<h2>A big map and a small fight</h2>
+<p>You asked how to bring the two together, and chose the quiet walk between rounds. It's in 0.19.0 as <b>the evening</b>. The other four ideas aren't built, and could still be added to it:</p>
+<ul>
+<li><b>Fights that move.</b> A round breaks into three short fights in different places, with a sprint between them.</li>
+<li><b>A round on the train.</b> The fight stays as tight as a carriage while the high line goes by.</li>
+<li><b>Something to carry.</b> One player takes a bag home to its owner while the others keep the luggage off.</li>
+<li><b>Faster ways across.</b> Fighting well throws you to the next fight.</li>
+</ul>
+
+<h2>Yours to decide</h2>
+<ul>
+<li><b>The name.</b> "Overpacked" is a working title and hasn't been checked against other games.</li>
+<li><b>Knees and elbows.</b> Your rule for all games is that characters get IK with pole constraints. These are made of stiff parts without knees or elbows, from before that rule. They could stay an exception, as part of the look, or be rebuilt.</li>
+<li><b>Epic clients.</b> Five of your games share one. Giving each its own would keep a problem in one from reaching the others.</li>
+<li><b>Bigger, or finished?</b> The map has grown with nearly every version. The next step could be another place, or balance and polish for what's there.</li>
+</ul>
+
+<h2>Set aside</h2>
+<p>These looks were drawn as concept pictures and not used: biology textbook, privacy and isolation, a paper world with a machine behind it, glam rock, painted kindergarten, and an overworked lawyer's dream. They're in <a href="concepts/">concepts</a>.</p>
+</section>
+
+<section role="tabpanel" id="map" aria-labelledby="t-map" hidden>
+<h1>The map</h1>
+<figure><a href="concepts/map/map.png"><img src="concepts/map/map.png" alt="Three plans: the whole railway, which makes a figure of eight; the round yard with its platforms; and Wednesday and Thursday side by side with the track between them"></a>
+<figcaption><b>Figure 1.</b> Overpacked 0.19.0 from above, drawn from the game's own files. (a) The whole railway. (b) The yard, with one station below it and one above. (c) Thursday, left, and Wednesday, right. The winter clearing isn't shown, because it's 100 m up, out of sight. Neither is the train's short way round, which happens in the dark.</figcaption></figure>
+<figure><a href="concepts/map/map-jubilee.png"><img src="concepts/map/map-jubilee.png" alt="Floor plan of the three arcade rooms, with nineteen numbered things to play or use"></a>
+<figcaption><b>Figure 2.</b> Deacon Possum's, behind Thursday's dead end. Numbers mark where you stand.</figcaption></figure>
+
+<h2>Place by place</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Place</th><th scope="col">What's there</th><th scope="col">How to get there</th></tr></thead>
+<tbody>
+<tr><th scope="row">The yard</th><td>Where most rounds are fought. Eight platforms, a turning ring, three bounce pads, the shrine on its hill and the small wardrobe by the fence. In the evenings, Mrs. Stamps's counter and Mr. Loomis's files.</td><td>You start here</td></tr>
+<tr><th scope="row">Tuesday</th><td>The station under the yard, with levers for the train.</td><td>Escalator, or trunk <b>a</b> from the water tank</td></tr>
+<tr><th scope="row">Wednesday</th><td>A street with two houses, and a farm with grain bins you can climb. Rounds 4 and 8.</td><td>Trestle, or train</td></tr>
+<tr><th scope="row">Thursday</th><td>A slightly creepy street. Rounds 7 and 9.</td><td>Crossing from Wednesday, or trunk <b>f</b> behind the red house</td></tr>
+<tr><th scope="row">Deacon Possum's</th><td>The Pizza Jubilee, the Upper Room and the Choir Loft.</td><td>Through the fence at Thursday's dead end</td></tr>
+<tr><th scope="row">Monday</th><td>A tunnel where it's always nine o'clock. Punch in for gold.</td><td>Train, or trunk <b>d</b> from Saturday</td></tr>
+<tr><th scope="row">Sunday</th><td>An arch over the yard, with a bell that stops the luggage.</td><td>Lift beside the escalator, trunk <b>c</b>, or train</td></tr>
+<tr><th scope="row">Saturday</th><td>A pier in the sky, for fishing in the fog.</td><td>Train, or trunk <b>d</b> from Monday</td></tr>
+<tr><th scope="row">Friday</th><td>The train doesn't stop at Friday.</td><td>You don't</td></tr>
+<tr><th scope="row">The winter clearing</th><td>The lion, and three things that make you quicker.</td><td>Through the small wardrobe, in a round without a boss</td></tr>
+</tbody></table></div>
+<p>If something moves in the game, <code>python concepts/map/map.py</code> draws both maps again.</p>
+</section>
+
+<section role="tabpanel" id="prompts" aria-labelledby="t-prompts" hidden>
+<h1>Your prompts</h1>
+<p class="lead">41 prompts, word for word, newest first. Times are Eastern.</p>
+<ul>
+<li>One street address is left out, because this page is in a public repository's folder.</li>
+<li>No prompt was found for 0.17.1, which made online play smoother. On the evening it was made you asked three of your other games for "5 ways to make the user experience smoother", so this game's request was probably much the same.</li>
+<li>Commands such as switching models are left out.</li>
+</ul>
+<h2 class="day">29 December 2026</h2>
+<article class="prompt">
+<p class="meta">6:56 PM</p>
+<blockquote>what existing games does this game look like?</blockquote>
+<p class="led">Led to: A short list, headed by Backpack Battles for the play and Return of the Obra Dinn for the look</p>
+</article>
+<article class="prompt">
+<p class="meta">6:55 PM</p>
+<blockquote>keep the surface-stable style that you added as a checkbox in the settings, but return to a slightly toned-down version of the non-surface-stable style by default</blockquote>
+<p class="led">Led to: 0.19.0, “Fixed dots” in the options</p>
+</article>
+<article class="prompt">
+<p class="meta">6:53 PM</p>
+<blockquote>I'm thinking something along the lines of 5, but where there's time and mood to explore a world that invites and rewards leisurely curiosity.  Maybe the NPCs exist in the world between battles and you have to walk up to them to enact the upgrades between rounds.  They're both somewhere in the starter area, just a few feet apart.  One opens the "counter" you currently have for buying new backpack items, and the other lets you update some kind of skill tree for different play styles, including aoe, defensive, mobility, and support role branches.
+
+Also, in the backpack menu, when an item is highlighted, it moves in a circle but a visual copy of it is left static underneath, which I would like removed.  Then make it easier to tell the rarity of the items in the "counter" shop at a glance.  Also, when there's humorous text on the item, put it at the very bottom in a separate, inconspicuous style (a la MTG cards with their italics lore)
+
+Also, the feet slide (don't animate) during a walk while some other actions are being performed, like holding a block.</blockquote>
+<p class="led">Led to: 0.19.0, the evening and the skill tree</p>
+</article>
+<article class="prompt">
+<p class="meta">6:12 PM</p>
+<blockquote>Try and make the impact frames a little less jarring.  also the current world is interesting and fun to explore, but in practice it doesn't quite match the face-paced way the enemies are battled in one localized region.  What ideas do you have to approach that?</blockquote>
+<p class="led">Led to: 0.18.1, and the open question under Direction</p>
+</article>
+<article class="prompt">
+<p class="meta">5:42 PM</p>
+<blockquote>I don't want to take up more context about this here.  Write a handoff for me to add cheetah to rubber band in a new chat</blockquote>
+<p class="led">Led to: A handoff for Rubber Band</p>
+</article>
+<article class="prompt">
+<p class="meta">5:18 PM</p>
+<blockquote>what would be the advantages/disadvantages of using this (https://purrnet.dev/docs/cheetah) to handle multiplayer over the current method?</blockquote>
+<p class="led">Led to: Advice to keep the current method here and try Cheetah in Rubber Band</p>
+</article>
+<article class="prompt">
+<p class="meta">4:09 PM</p>
+<blockquote>I'd like to keep a readme.html file to keep track the state of the game and the direction, including an image of the map's layout.  I'd also like a separate tab with all the prompts I've given you still have a record of for this project</blockquote>
+<p class="led">Led to: This page</p>
+</article>
+<article class="prompt">
+<p class="meta">10:06 AM</p>
+<blockquote>I'll handle switching the projects between restricted and public, so upload overpacked 0.18.0 to the itch page leaving it public.  Then, though I'm not yet overly concerned with this kind of secret, comment a bit on how you might protect the Epic secret more</blockquote>
+<p class="led">Led to: 0.18.0 on itch</p>
+</article>
+<article class="prompt small">
+<p class="meta">8:18 AM</p>
+<blockquote>yes</blockquote>
+<p class="led">Led to: 0.18.0 on GitHub</p>
+</article>
+<h2 class="day">28 December 2026</h2>
+<article class="prompt">
+<p class="meta">11:13 PM</p>
+<blockquote>in the main menu's name typing field, let players use the left and right arrows to move cursor location.  Also, try to get that dither/half-tone looking shader in world space instead of screen space (i.e., surface stable, like this video https://youtu.be/HPqGaIMVuLs).  Also in the backpack, when the use drags an item on another item, swap their locations if possible, and add a temporary/backup storage section to make it easier to move items when it gets cluttered.  Also, make it clear when hovering over an item which other items on screen it will have an effect on.  Also add another room to the chuck-e-cheese game house with various weird, gamified musical instruments that musically inclined players could make real music on and other players can hear</blockquote>
+<p class="led">Led to: 0.18.0, the Choir Loft and the rest</p>
+</article>
+<article class="prompt">
+<p class="meta">11:06 PM</p>
+<blockquote>push the latest version to a public github repo if it isn't already</blockquote>
+<p class="led">Led to: 0.17.1 on GitHub</p>
+</article>
+<h2 class="day">26 December 2026</h2>
+<article class="prompt small">
+<p class="meta">10:33 AM</p>
+<blockquote>enumerate my current EOS projects with, in theory, currently functioning EOS P2P</blockquote>
+</article>
+<article class="prompt small">
+<p class="meta">10:31 AM</p>
+<blockquote>what could someone do with the secret from client.local?</blockquote>
+</article>
+<h2 class="day">25 December 2026</h2>
+<article class="prompt">
+<p class="meta">4:32 PM</p>
+<blockquote>upload it to itch, keeping it restricted, then help me set it up with EOS P2P</blockquote>
+<p class="led">Led to: 0.17.0 on itch, restricted</p>
+</article>
+<article class="prompt">
+<p class="meta">12:43 PM</p>
+<blockquote>Add a while separate room with comically complex takes on classic chuck E cheese games.  Make them actually abide by principles of fun game design, and document your rationale</blockquote>
+<p class="led">Led to: 0.17.0, the Upper Room, and its design document</p>
+</article>
+<article class="prompt">
+<p class="meta">8:18 AM</p>
+<blockquote>Make one of the skeeball machines very complicated, with ramps, loops, and rube Goldberg elements</blockquote>
+<p class="led">Led to: 0.16.0, Pilgrim’s Progress</p>
+</article>
+<h2 class="day">24 December 2026</h2>
+<article class="prompt">
+<p class="meta">10:38 PM</p>
+<blockquote>Add a section to the creepy area based on chuck E cheese, and make several of the games playable, including whack a mole, ski ball, and a shameless ripoff of the old xmen arcade game except where all the superheroes are kangaroos.  Back in the non creepy area, expand the subway system substantially, with one part of the track rising high above the level</blockquote>
+<p class="led">Led to: 0.15.0, the Pizza Jubilee and the high line</p>
+</article>
+<article class="prompt small">
+<p class="meta">10:10 PM</p>
+<blockquote>Try again</blockquote>
+</article>
+<article class="prompt">
+<p class="meta">9:11 PM</p>
+<blockquote>Add a region to the game based on street photos of a few blocks around [address left out]. Make that section a little creepy</blockquote>
+<p class="led">Led to: 0.14.0, Thursday</p>
+</article>
+<article class="prompt">
+<p class="meta">5:07 PM · 6 photos attached</p>
+<blockquote>Add the three buildings seen across these 6 photos to the game.  Construct the context around them to make them make sense</blockquote>
+<p class="led">Led to: 0.13.0, Wednesday</p>
+</article>
+<article class="prompt">
+<p class="meta">3:30 PM · 2 photos attached</p>
+<blockquote>Model and texture a stone shrine just like this one and use it as some kind of checkpoint through the the game</blockquote>
+<p class="led">Led to: 0.12.0, the shrine</p>
+</article>
+<article class="prompt">
+<p class="meta">3:25 PM</p>
+<blockquote>Use my chrome then upload as 0.11.0</blockquote>
+<p class="led">Led to: 0.11.0 on itch, restricted</p>
+</article>
+<article class="prompt">
+<p class="meta">1:16 PM</p>
+<blockquote>Then upload this project to my itch as restricted</blockquote>
+<p class="led">Led to: 0.11.0 on itch, restricted</p>
+</article>
+<article class="prompt">
+<p class="meta">12:40 PM</p>
+<blockquote>Make the idle animations more animated and exaggerate the more basic movement animations.  Make a finisher move animation for some combos that is based on famous attacks from movies and anime</blockquote>
+<p class="led">Led to: 0.11.0, idle animations and finishers</p>
+</article>
+<article class="prompt small">
+<p class="meta">12:11 PM</p>
+<blockquote>Try again</blockquote>
+</article>
+<article class="prompt">
+<p class="meta">10:09 AM</p>
+<blockquote>Add a Narnia inspired chapter if you open and walk through an inconspicuous wardrobe.  The lion in the boss fight should be have a huge mane and lots of secondary motion and should have attacks like sif from dark souls for his first phase, and then split into 2 small lions for his second phase where one uses magic attacks from a distance and the other tries to get behind you and stuns you when he hits your back.  There should be a small number of temporary pickup buffs for movement and attack speed and cool down reduction around the boss arena</blockquote>
+<p class="led">Led to: 0.10.0, the small wardrobe and the lion</p>
+</article>
+<article class="prompt">
+<p class="meta">10:03 AM</p>
+<blockquote>Make the combos for swinging weapons reward a certain rhythm, like a qte mimicking the feel of sekiro parries.  Also, make a variety of weapon slashing combos which change if the player is only using one weapon in one hand, two handing a weapon, using a shield, etc.  Add directionality to air based attacks like in super smash brothers</blockquote>
+<p class="led">Led to: 0.10.0, timed combos and grips</p>
+</article>
+<article class="prompt">
+<p class="meta">9:39 AM</p>
+<blockquote>Send an annotated film compilation of several of the features you've implemented so far</blockquote>
+<p class="led">Led to: A film of the features so far</p>
+</article>
+<article class="prompt">
+<p class="meta">8:27 AM</p>
+<blockquote>Make the subway controls interactive and provide a lot of feedback for the train's motion (rumbling, secondary motion lurching from velocity changes, occasional sparks from the track, switch flip sounds)</blockquote>
+<p class="led">Led to: 0.9.0</p>
+</article>
+<article class="prompt small">
+<p class="meta">7:14 AM</p>
+<blockquote>Something went wrong while you were working. Please continue from where you left off.</blockquote>
+</article>
+<article class="prompt">
+<p class="meta">12:05 AM</p>
+<blockquote>Add various sources of spring bone secondary motion and vfx and add portals from portal, an escalator, and a tunne/basement/subway to each map</blockquote>
+<p class="led">Led to: 0.8.0</p>
+</article>
+<h2 class="day">23 December 2026</h2>
+<article class="prompt">
+<p class="meta">11:20 PM</p>
+<blockquote>Add voice chat and sessions/public lobbies which handle host disconnection and auto detect controller input vs keyboard input and auto swap the key press prompts on screen to the last detected one</blockquote>
+<p class="led">Led to: 0.7.0</p>
+</article>
+<article class="prompt">
+<p class="meta">5:43 PM</p>
+<blockquote>yes.  Animate the characters according to the mood of the text.  Make sure the humor is a bit absurd.  Type the dialogue out into text boxes one character at a time, but have a button instantly fill the text, denounce for a bit, then have another press skip to the writing the next line.  Make the boss mostly serious but also with a strongly literature based humor from that era and style of writers</blockquote>
+<p class="led">Led to: 0.6.0, the story in the game</p>
+</article>
+<article class="prompt">
+<p class="meta">5:22 PM</p>
+<blockquote>Create a story with three characters all based on the characters from American writers like Mark Twain and Flannery o'connor</blockquote>
+<p class="led">Led to: A story, “Hold for Owner”, and its three characters</p>
+</article>
+<article class="prompt">
+<p class="meta">4:33 PM</p>
+<blockquote>Give the menus a persona 5 look with lots of visual and audio feedback with little distorted jingles</blockquote>
+<p class="led">Led to: 0.5.0</p>
+</article>
+<article class="prompt">
+<p class="meta">2:19 PM</p>
+<blockquote>Add particle effects, weapon slash smearing, and impact frames</blockquote>
+<p class="led">Led to: 0.4.0</p>
+</article>
+<article class="prompt">
+<p class="meta">1:47 PM</p>
+<blockquote>Create two more phases to the boss fight inspired by specific beloved dark souls final bosses</blockquote>
+<p class="led">Led to: 0.3.0, the last fight in three acts</p>
+</article>
+<article class="prompt">
+<p class="meta">1:08 PM</p>
+<blockquote>Proceed with this syle</blockquote>
+<p class="led">Led to: 0.2.0, the whole game in that style</p>
+</article>
+<article class="prompt">
+<p class="meta">12:49 PM</p>
+<blockquote>Show me more of what the 8 bit mystery would look like with the platforming elements and billboarded sprites with heavy outlines and jjba color schemes</blockquote>
+<p class="led">Led to: Six stills and a clip of the 8-bit mystery</p>
+</article>
+<article class="prompt">
+<p class="meta">12:09 PM</p>
+<blockquote>Generate several images for what this game could look like with the following visual theming: biology textbook cell diagrams, 8 bit twin peaks, privacy vs isolation, paper Mario meets the matrix, glam rock, painterly kindergarten classroom, dreams of an overworked white collar lawyer grown disillusioned</blockquote>
+<p class="led">Led to: Seven concept pictures</p>
+</article>
+<article class="prompt">
+<p class="meta">11:45 AM</p>
+<blockquote>Make a godot backpack battler 3d platformer with eos p2p multiplayer where ai monsters come in rounds and you use swords and shields to fight them pve</blockquote>
+<p class="led">Led to: 0.1.0, the first version</p>
+</article>
+</section>
+</main>
+<script>
+(function () {
+  var tabs = [].slice.call(document.querySelectorAll('[role=tab]'));
+  function show(id, focus) {
+    var hit = tabs.some(function (t) { return t.getAttribute('aria-controls') === id; }); if (!hit) id = 'state';
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute('aria-controls')).hidden = !on; if (on && focus) t.focus();
+    });
+  }
+  function go(id, focus) { try { history.replaceState(null, '', '#' + id); } catch (e) {} show(id, focus); window.scrollTo(0, 0); }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { go(t.getAttribute('aria-controls')); });
+    t.addEventListener('keydown', function (e) {
+      var n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (n === undefined) return;
+      e.preventDefault(); go(tabs[(n + tabs.length) % tabs.length].getAttribute('aria-controls'), true);
+    });
+  });
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); go(a.getAttribute('href').slice(1)); } });
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1)); window.scrollTo(0, 0); });
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

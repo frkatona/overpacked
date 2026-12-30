@@ -21,7 +21,7 @@ func stock(ids: Array) -> void: g.pack.offers = ids.map(func(i): return {id = i,
 func photo(n: String) -> void: if Net.args.has("dir"): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(str(Net.args.dir) + "/" + n + ".png")
 func _ready() -> void:
 	while get_tree().current_scene == null or not "phase" in get_tree().current_scene or get_tree().current_scene.phase != 1: await get_tree().process_frame
-	g = get_tree().current_scene; t = g.hud.table; var p: Pack = g.pack; for i in 5: await get_tree().process_frame
+	g = get_tree().current_scene; g.hud.counter("pack"); t = g.hud.table; var p: Pack = g.pack; for i in 5: await get_tree().process_frame
 	p.gold = 60; await stock(["apple", "dirk", "porter", "tea", "queue"])
 	await drag(spot("offer0"), cell(5, 1)); check("an apple from the shop into the pack", p.at(Vector2i(5, 1)) != null and p.at(Vector2i(5, 1)).id == "apple" and p.gold == 58 and p.offers[0] == null, p.gold)
 	await drag(spot("offer1"), cell(2, 1)); check("a dirk onto its twin makes it better", p.at(Vector2i(2, 1)).level == 2 and p.gold == 55, p.at(Vector2i(2, 1)))

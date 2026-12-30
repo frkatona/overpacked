@@ -6,7 +6,7 @@ const LINES := ["The last train left in 1961. So who keeps cleaning the rails?",
 const LATER := ["The rails are clean again this morning.", "Somebody has written your name on a tag. The ink is wet.", "The last train is late. It has been late since 1961.", "Nobody here remembers you. They remember your luggage."]
 const WON := "It fits. You button it, shut the last lid, sign for all of it, and walk down to meet the train."
 const NAMES := ["", "The Wardrobe", "The fitting", "Your coat"]
-const WHO := {lion = "The Lion", heads = "Heads", tails = "Tails"}
+const WHO := {stamps = "Mrs. Stamps", loomis = "Mr. Loomis", lion = "The Lion", heads = "Heads", tails = "Tails"}
 const LOST := "The bags go back on the shelf. So does your coat."
 static func line(n: int) -> String: return LINES[n - 1] if n <= LINES.size() else LATER[(n - LINES.size() - 1) % LATER.size()]
 static func scheme(n: int) -> String: return "C" if n % 5 == 0 else "A" if n % 5 < 3 else "B"

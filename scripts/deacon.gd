@@ -66,7 +66,7 @@ static func inside(p: Vector3, more := 0.) -> bool:
 static func room_of(p: Vector3) -> int:
 	if not inside(p): return 0
 	var l := Arena.under_local(p); return 3 if l.x > D.loft[0] - .3 and l.y > D.loft[2] - .3 else 2 if l.y > D.door[2] else 1
-static func wears() -> bool: return it != null and it.game.me() != null and inside(it.game.me().position) and it.game.phase in [it.game.FIGHT, it.game.PAY]
+static func wears() -> bool: return it != null and it.game.me() != null and inside(it.game.me().position) and it.game.phase in [it.game.PACK, it.game.FIGHT, it.game.PAY]
 static func tidy() -> void: it = null
 ## The way in and out for what flies, which would sit on the roof otherwise: by the door, like everybody else.
 static func fly(p: Vector3, there: Vector3) -> Vector3:
@@ -478,7 +478,7 @@ func _once(key: String, words: String) -> void: if not _told.has(key): _told[key
 func _process(dt: float) -> void:
 	var g := game; var h: Hero = g.me(); if g.phase == g.MENU: tickets = 0; _told.clear(); _bought.clear(); taken.clear()
 	var eye: Vector3 = g.camera.global_position; var near_ := inside(eye, 34.) and not arena.wood.here; model.visible = not arena.wood.here; for l in _lights: l.visible = near_
-	if playing >= 0 and (h == null or h.down or not g.phase in [g.FIGHT, g.PAY] or not inside(h.position)): leave()
+	if playing >= 0 and (h == null or h.down or not g.phase in [g.PACK, g.FIGHT, g.PAY] or not inside(h.position)): leave()
 	var close := inside(eye, 9.) and h != null; _screen.visible = near_; _glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS if close or playing >= 0 else SubViewport.UPDATE_DISABLED
 	var tick := int(Net.now() * 5.) % 3; for i in 3: if _chase[i]: _chase[i].visible = i != tick
 	if not near_: return
@@ -520,14 +520,14 @@ func restock() -> void: for i in 9: _parts["Prize_%d" % i].visible = true; _part
 # What one sees -------------------------------------------------------------------------------------------------------------------
 
 ## Whether the big one has filled the picture by now.
-func full() -> bool: return playing >= 0 and D.cabs[playing].id == "roo" and _since >= 1.05 and game.phase in [game.FIGHT, game.PAY]
+func full() -> bool: return playing >= 0 and D.cabs[playing].id == "roo" and _since >= 1.05 and game.phase in [game.PACK, game.FIGHT, game.PAY]
 ## The camera, while I'm at a machine.
 func view(cam: Camera3D, dt: float) -> bool:
 	if playing < 0: return false
 	var c: Dictionary = D.cabs[playing]; var to: Transform3D = on.eye() if on else Transform3D(Basis.looking_at(v3(c.screen) - v3(c.eye), Vector3.UP), v3(c.eye)); if c.id == "roo": var f := smoothstep(.2, .95, _since); to.origin = to.origin.lerp(v3(c.screen) + _screen.global_basis.z * 1.25, f); to.basis = to.basis.slerp(_screen.global_basis.orthonormalized(), f)
 	var k := smoothstep(0., .55, _since); _from = _from.interpolate_with(to, 1. - exp(-dt * 9.)) if k >= 1. else _from; cam.global_transform = _from.interpolate_with(to, k) if k < 1. else to; cam.fov = lerpf(cam.fov, on.wide() if on else 62., 1. - exp(-dt * 6.)); return true
 func paint(on_: CanvasItem, hud: Hud, h: Hero) -> void:
-	if not game.phase in [game.FIGHT, game.PAY]: return
+	if not game.phase in [game.PACK, game.FIGHT, game.PAY]: return
 	var S: Vector2 = hud.view.size
 	if playing < 0:
 		var i := near(h)

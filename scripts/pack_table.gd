@@ -77,6 +77,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif Hands.hit(e, "back"):
 		if held != null: put_back(); Sfx.play("back")
 		elif ready_on: game.ready_up(false); Sfx.play("click")
+		elif game.phase == game.PACK: Sfx.play("back"); game.hud.counter("")
 	elif Hands.hit(e, "roll"):
 		if not ready_on: _roll()
 	elif Hands.hit(e, "go"):
@@ -118,10 +119,12 @@ func _roll() -> void:
 func _press() -> void:
 	if ready_on:
 		if _in("ready"): game.ready_up(false); Sfx.play("click")
+		elif _in("leave"): Sfx.play("back"); game.hud.counter("")
 		return
 	for n in _spots:
 		if not _in(n): continue
 		if n == "ready": _go(); return
+		if n == "leave": Sfx.play("back"); game.hud.counter(""); return
 		if n == "roll": _roll(); return
 		if n == "copy": DisplayServer.clipboard_set(Net.code); _hooray("yes", _mouse, 12); _pops.copy = 3.; return
 		if n.begins_with("keep"): var o: Variant = pack().offers[int(n.right(1))]; if o: o.kept = not o.kept; Sfx.play("toggle", null, 1., 1.2 if o.kept else .8); return
@@ -179,9 +182,16 @@ func put_back() -> void:
 # Drawing --------------------------------------------------------------------------------------
 
 func k(kind: String, tone := 1) -> Color: return Look.colour(kind, tone)
-func _rare(id: String) -> Color: return k(["pale", "teal", "plum", "gold"][Items.ALL[id].rare], 1 if Items.ALL[id].rare else 0)
+func _rare(id: String) -> Color: return TINTS[Items.ALL[id].rare][1]
 func _item(id: String, corner: Vector2, turns: int, level: int, small := false) -> void:
 	draw_texture(Look.icon(id, 10 if small else 24, turns), corner.round() - Vector2(3, 3)); var b := Vector2(Items.box(id, turns)) * (10. if small else 24.); for i in level - 1: _star(corner + Vector2(b.x - 5 - i * 8, 5), 4.)
+## A place in the counter in the colour of what lies there, dark, middling and light; and since not everybody tells colours apart, with a stone for each step: one, two, three, and four for an heirloom, which also can't
+## help catching the light.
+const TINTS := [[Color("24222c"), Color("8c8798"), Color("f4efe2")], [Color("0b3a38"), Color("22b498"), Color("a8ffe0")], [Color("33165c"), Color("a45cf4"), Color("e6c8ff")], [Color("5a2a04"), Color("ffb01c"), Color("fff0a0")]]
+func _shelf(r: Rect2, rare: int, n: int) -> void:
+	var c: Array = TINTS[rare]; draw_rect(r, c[0]); draw_rect(Rect2(r.position, Vector2(7, r.size.y)), c[1]); if rare: draw_rect(r, c[1], false, 1.)
+	if rare == 3: var x := fmod(_t * 60. + n * 37., 260.) - 20.; for j in int(r.size.y) - 2: var w := x - j * .5; if w > 7. and w < r.size.x - 4.: draw_rect(Rect2(r.position + Vector2(w, j + 1), Vector2(3, 1)), Color(c[1], .75))
+	for j in rare + 1: var m := r.position + Vector2(3.5, r.size.y / 2. + (j - rare / 2.) * 6.); draw_colored_polygon(PackedVector2Array([m + Vector2(0, -3), m + Vector2(3, 0), m + Vector2(0, 3), m + Vector2(-3, 0)]), Look.ink()); draw_colored_polygon(PackedVector2Array([m + Vector2(0, -2), m + Vector2(2, 0), m + Vector2(0, 2), m + Vector2(-2, 0)]), c[2])
 func _star(at: Vector2, r: float) -> void:
 	var p := PackedVector2Array(); for i in 10: p.append(at + Vector2.UP.rotated(i * PI / 5.) * (r if i % 2 == 0 else r * .5))
 	var o := PackedVector2Array(); for q in p: o.append(at + (q - at) * 1.6)
@@ -232,12 +242,12 @@ func _draw() -> void:
 	# The counter
 	var sx := 7.; Px.panel(self, Rect2(sx, 40, 122, 186), ink, k("coral", 1)); Px.write(self, Vector2(sx + 5, 45), "The counter", k("coral", 2)); Px.write(self, Vector2(sx + 117, 45), "%dG" % p.gold, k("gold", 2) if not _pops.has("gold") else k("bad", 1), 1, 2)
 	for i in p.offers.size():
-		var r := Rect2(sx + 4, 54 + i * 31, 114, 29); var o: Variant = p.offers[i]; draw_rect(r, k("dark", 1))
-		if o == null: Px.write(self, r.get_center() - Vector2(0, 3), "Sold", k("dark", 2), 1, 1); continue
-		_spots["keep%d" % i] = Rect2(r.end - Vector2(28, 11), Vector2(26, 9)); _spots["offer%d" % i] = r; draw_rect(Rect2(r.position, Vector2(2, 29)), _rare(o.id)); var small := Look.icon(o.id, 10); var s := small.get_size()
+		var r := Rect2(sx + 4, 54 + i * 31, 114, 29); var o: Variant = p.offers[i]
+		if o == null: draw_rect(r, k("dark", 1)); Px.write(self, r.get_center() - Vector2(0, 3), "Sold", k("dark", 2), 1, 1); continue
+		_spots["keep%d" % i] = Rect2(r.end - Vector2(28, 11), Vector2(26, 9)); _spots["offer%d" % i] = r; _shelf(r, Items.ALL[o.id].rare, i); var small := Look.icon(o.id, 10); var s := small.get_size()
 		if s.y > 32.: small = Look.icon(o.id, 10, 1); s = small.get_size()   # long things lie down
-		if not (held != null and _from.kind == "shop" and _from.i == i): draw_texture(small, (r.position + Vector2(5, 14.5 - s.y / 2.) if s.x > 26. else r.position + Vector2(17 - s.x / 2., 14.5 - s.y / 2.)).round())
-		var tx := 32. if s.x < 28. else s.x + 7.; var words := Px.fold(Items.ALL[o.id].name, 13 if s.x < 28. else 10); for j in words.size(): Px.write(self, r.position + Vector2(tx, 3 + j * 7), words[j], k("pale", 2))
+		if not (held != null and _from.kind == "shop" and _from.i == i): draw_texture(small, (r.position + Vector2(9, 14.5 - s.y / 2.) if s.x > 22. else r.position + Vector2(20 - s.x / 2., 14.5 - s.y / 2.)).round())
+		var tx := 33. if s.x < 24. else s.x + 11.; var words := Px.fold(Items.ALL[o.id].name, 13 if s.x < 24. else 9); for j in words.size(): Px.write(self, r.position + Vector2(tx, 4 + j * 7), words[j], TINTS[Items.ALL[o.id].rare][2])
 		Px.write(self, r.position + Vector2(tx, 21), "%dG" % p.price(o.id), k("gold", 1) if p.price(o.id) <= p.gold else k("bad", 0)); draw_rect(_spots["keep%d" % i], k("teal", 1) if o.kept else k("dark", 2)); Px.write(self, _spots["keep%d" % i].position + Vector2(13, 2), "Kept" if o.kept else "Keep", ink if o.kept else k("pale", 1), 1, 1)
 		if _in("offer%d" % i): over = o
 	_button("roll", Rect2(sx + 4, 211, 114, 12), "New stock  %dG" % p.reroll, "gold", p.gold >= p.reroll)
@@ -260,7 +270,8 @@ func _draw() -> void:
 				draw_texture(Look.icon(s.t.id, 24, s.turns), (O + Vector2(s.x, s.y) * C).round() - Vector2(3, 3), Color(1, 1, 1, .55)); _string(O + (Vector2(p.cells_of(s.t)[0]) + Vector2.ONE * .5) * C, O + (Vector2(Items.cells(s.t.id, s.turns)[0] + Vector2i(s.x, s.y)) + Vector2.ONE * .5) * C)
 		else: for c in Items.cells(held.id, held.turns): var q := c + w; if q.x >= 0 and q.y >= 0 and q.x < Pack.W and q.y < Pack.H: draw_rect(Rect2(O + Vector2(q) * C, Vector2.ONE * C).grow(-1), k("teal", 1) if fits else k("bad", 0))
 	for t in p.things: for c in p.cells_of(t): draw_rect(Rect2(O + Vector2(c) * C, Vector2.ONE * C).grow(-1), _rare(t.id), false, 1)
-	for t in p.things: _item(t.id, O + Vector2(t.x, t.y) * C, t.turns, t.level); if held == null and hover in p.cells_of(t): over = t
+	if held == null: for t in p.things: if hover in p.cells_of(t): over = t
+	for t in p.things: if not is_same(t, over): _item(t.id, O + Vector2(t.x, t.y) * C, t.turns, t.level)
 	if over != null and over.has("x"): _item(over.id, O + Vector2(over.x, over.y) * C + Vector2(sin(_t * 26.), -2. - absf(sin(_t * 13.)) * 2.), over.turns, over.level)   # what you point at can't keep still
 	for q in p.threads():
 		var best := [INF, Vector2.ZERO, Vector2.ZERO]
@@ -290,7 +301,7 @@ func _draw() -> void:
 		else: draw_rect(Rect2(rx + 5, y, 5, 5), k(Look.seat(q.seat), 1))
 		Px.write(self, Vector2(rx + 14, y), str(q.name).left(14), k("pale", 2)); Px.write(self, Vector2(rx + 119, y), "Ready" if q.ready else "...", k("teal", 2) if q.ready else k("pale", 0), 1, 2); y += 9.
 	if Net.mode in ["host", "client"] and Net.code != "": _button("copy", Rect2(rx, 200, 124, 9), "Copied" if _pops.has("copy") else "Code:  %s" % Net.code, "teal")
-	if game.phase == game.PACK: _button("ready", Rect2(rx, 214, 124, 14), "Not yet" if ready_on else "Go out", "gold" if ready_on else "teal", true, 2)
+	if game.phase == game.PACK: _button("ready", Rect2(rx + 46, 214, 78, 14), "Not yet" if ready_on else "Go out", "gold" if ready_on else "teal", true, 1 if ready_on else 2); _button("leave", Rect2(rx, 214, 40, 14), "Back", "coral")
 	var hers := _quip != "" and _quip_age < 3. + _quip.length() / 34.; var said := Px.fair(_quip if hers else Clues.line(game.round_number), 72); var bw := 0; for l in said: bw = maxi(bw, Px.wide(l))
 	Px.panel(self, Rect2(roundf(W / 2.) - bw / 2 - 8, size.y - 14 - said.size() * 8, bw + 16, 7 + said.size() * 8), ink, k("gold", 2)); for i in said.size(): Px.write(self, Vector2(roundf(W / 2.) - bw / 2, size.y - 9 - (said.size() - i) * 8), said[i].left(maxi(0, int(_quip_age * 34.) - (0 if i == 0 else said[0].length()))) if hers else said[i], k("pale", 2))
 	if hers: Cut.tag(self, Vector2(roundf(W / 2.) - bw / 2 - 14, size.y - 17 - said.size() * 8), 82, 12, -.03, k("coral", 1), ink, ink, Vector2(2, 2)); Px.write(self, Vector2(roundf(W / 2.) - bw / 2 - 3, size.y - 20 - said.size() * 8), "Mrs. Stamps", k("pale", 2))
@@ -315,7 +326,9 @@ func _card(o: Dictionary) -> void:
 	if not now.is_empty(): more.append(["With %s" % ", ".join(now), k("gold", 2)])
 	if could: more.append(["%d more here if they touched" % could, k("glow2", 1)])
 	var tail := []; for q in more: for l in Px.fold(q[0], 30): tail.append([l, q[1]])
-	var s := Vector2(196, 27 + (lines.size() + tail.size()) * 8); var at := (_mouse + Vector2(10, 6)).round(); if at.x + s.x > size.x - 4: at.x = _mouse.x - s.x - 8
+	var lore := Px.fold(Items.lore(o.id), 30) if Items.lore(o.id) != "" else PackedStringArray()
+	var s := Vector2(196, 27 + (lines.size() + tail.size() + lore.size()) * 8 + (5 if lore.size() else 0)); var at := (_mouse + Vector2(10, 6)).round(); if at.x + s.x > size.x - 4: at.x = _mouse.x - s.x - 8
 	at = Vector2(clampf(at.x, 4, size.x - s.x - 4), clampf(at.y, 4, size.y - s.y - 4)).round(); at = _aside(at, s); Px.panel(self, Rect2(at, s), Look.ink(), _rare(o.id)); Px.write(self, at + Vector2(6, 6), Items.ALL[o.id].name, k("pale", 2)); for i in lvl - 1: _star(at + Vector2(s.x - 8 - i * 9, 8), 4.)
 	Px.write(self, at + Vector2(6, 14), "%s %s" % [Items.RARITY[Items.ALL[o.id].rare], Items.ALL[o.id].tags[0]], _rare(o.id)); for i in lines.size(): Px.write(self, at + Vector2(6, 25 + i * 8), lines[i], k("pale", 1))
 	for i in tail.size(): Px.write(self, at + Vector2(6, 25 + (lines.size() + i) * 8), tail[i][0], tail[i][1])
+	if lore.size(): var y := at.y + s.y - 3 - lore.size() * 8; draw_rect(Rect2(at.x + 6, y - 3, 24, 1), k("dark", 2)); for i in lore.size(): Px.lean(self, Vector2(at.x + 6, y + i * 8), lore[i], k("pale", 0).lerp(k("pale", 1), .35))

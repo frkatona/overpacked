@@ -96,7 +96,7 @@ func _r_menus() -> void:
 	await secs(1.2)
 func _r_pack() -> void:
 	while g.phase != g.PACK: await get_tree().process_frame
-	await secs(1.6); var t: PackTable = g.hud.table; var p: Pack = g.pack; p.gold = 14; p.stitches = 1; p.offers = ["dirk", "file", "apple", "ember", "splitter"].map(func(i): return {id = i, kept = false}); await secs(.3); var cell := func(x: int, y: int) -> Vector2: return t._origin() + Vector2(x + .5, y + .5) * PackTable.C
+	g.hud.counter("pack"); await secs(1.6); var t: PackTable = g.hud.table; var p: Pack = g.pack; p.gold = 14; p.stitches = 1; p.offers = ["dirk", "file", "apple", "ember", "splitter"].map(func(i): return {id = i, kept = false}); await secs(.3); var cell := func(x: int, y: int) -> Vector2: return t._origin() + Vector2(x + .5, y + .5) * PackTable.C
 	roll(); say("THE PACK", "What you carry is what you fight with. Buy, turn, and make it fit."); await secs(1.1); await drag(t._spots["offer0"].get_center(), cell.call(2, 1)); tip("Twin on twin makes a better one", cell.call(2, 1), Vector2(-20, -44) + Vector2(110, 0), 2.4); await secs(1.5)
 	await drag(t._spots["offer1"].get_center(), cell.call(2, 3)); tip("Red string: it sharpens the sword it touches", cell.call(2, 2) + Vector2(0, 8), Vector2(116, 22), 2.6); await secs(1.8); await drag(t._spots["offer3"].get_center(), cell.call(5, 2)); await secs(.5)
 	say("THE PACK", "Each round pays gold for things and stitches for room."); await glide(cell.call(1, 2)); await click(); tip("One more square, sewn on", cell.call(1, 2), Vector2(-84, 60), 1.9); await secs(1.7); await glide(t._spots.ready.get_center()); await click(); await secs(1.5)

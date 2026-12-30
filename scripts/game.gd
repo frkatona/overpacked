@@ -38,9 +38,10 @@ var _film := {}
 var _bowed := 0.             # how far the camera has come up behind whoever kneels
 var timing := true           # whether the ring shows when to press again
 var flashes := true          # whether a parry may change all the colours for a moment
+var dots := false            # whether the dots of the shading stay on things, or lie on the screen
 var _flash_for := 0.
 var _stop := 0.             # how much longer this copy holds its breath after a blow
-var _drawing := 0           # which drawing of an impact is up, and for how long
+var _drawing := false       # whether the drawing of an impact is up, and for how long it has been
 var _drawn_for := 0.
 var _impact_again := 0.
 var _flash_again := 0.
@@ -81,8 +82,8 @@ var _want_ready := 0        # what was said about being ready while there was no
 
 func _ready() -> void:
 	luck.randomize(); if Net.args.has("seed"): luck.seed = int(Net.args.seed); seed(int(Net.args.seed))
-	var kept := ConfigFile.new(); if kept.load(Net.cfg) == OK: sensitivity = kept.get_value("me", "mouse", 1.); turning = kept.get_value("me", "stick", 1.); flashes = kept.get_value("me", "flashes", true); rumbles = kept.get_value("me", "rumbles", true); Hands.shaking = rumbles; timing = kept.get_value("me", "timing", true); films = kept.get_value("me", "films", true)
-	Look.setup(); add_child(Studio.new()); arena = Arena.new(); add_child(arena)
+	var kept := ConfigFile.new(); if kept.load(Net.cfg) == OK: sensitivity = kept.get_value("me", "mouse", 1.); turning = kept.get_value("me", "stick", 1.); flashes = kept.get_value("me", "flashes", true); rumbles = kept.get_value("me", "rumbles", true); Hands.shaking = rumbles; timing = kept.get_value("me", "timing", true); films = kept.get_value("me", "films", true); dots = kept.get_value("me", "dots", false)
+	Look.setup(); Look.stick(dots); add_child(Studio.new()); arena = Arena.new(); add_child(arena)
 	camera = Camera3D.new(); camera.fov = 62; camera.far = 400; camera.cull_mask = 0xFFFFF & ~Doors.HIDE; camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(camera); camera.make_current(); _light()
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	Net.opened.connect(_opened); Net.closed.connect(func(_w): _close()); Net.lost.connect(_lost); Net.moved.connect(_moved); Net.goodbye = func(): _farewell.rpc()
@@ -98,7 +99,7 @@ func _light() -> void:
 	var w := WorldEnvironment.new(); var e := Environment.new(); w.environment = e; e.background_mode = Environment.BG_COLOR; e.background_color = Color.BLACK; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(1, 0, 0); e.ambient_light_energy = .16; e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; add_child(w)
 	var q := MeshInstance3D.new(); q.mesh = QuadMesh.new(); q.material_override = Look.picture; q.extra_cull_margin = 16384.; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.position.z = -1.; camera.add_child(q)
 ## The colours of now: the round's own, or for the blink of a parry the ones where everything is pink and white.
-func recolour() -> void: Look.use("D" if _flash_for > 0. else "A" if phase == MENU or phase == OVER or hud.packing() else "W" if arena.wood.here else "J" if Deacon.wears() else "T" if Thursday.wears() else "E" if act == 3 else ["C", "B", "A"][worn] if act == 2 else Clues.scheme(round_number))
+func recolour() -> void: Look.use("D" if _flash_for > 0. else "A" if phase == MENU or phase == OVER or hud.packing() else "W" if arena.wood.here else "J" if Deacon.wears() else "T" if Thursday.wears() else "N" if phase == PACK else "E" if act == 3 else ["C", "B", "A"][worn] if act == 2 else Clues.scheme(round_number))
 ## The last round of the ten has three acts, and so has every tenth after it.
 func last_fight() -> bool: return round_number % 10 == 0
 func _set_act(n: int) -> void:
@@ -106,7 +107,7 @@ func _set_act(n: int) -> void:
 	if _snow: _snow.queue_free(); _snow = null
 	if n == 3:   # tags, coming down like snow
 		_snow = CPUParticles3D.new(); _snow.mesh = QuadMesh.new(); _snow.material_override = Fx._form(0); _snow.amount = 90; _snow.lifetime = 7.; _snow.preprocess = 5.; _snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; _snow.emission_box_extents = Vector3(24, 1, 24); _snow.position = Vector3(0, 13, 0); _snow.direction = Vector3(.4, -1, .1); _snow.spread = 14.; _snow.gravity = Vector3.ZERO; _snow.initial_velocity_min = 1.5; _snow.initial_velocity_max = 2.6; _snow.angle_max = 180.; _snow.angular_velocity_min = -70.; _snow.angular_velocity_max = 70.; _snow.scale_amount_min = .16; _snow.scale_amount_max = .3; _snow.color = Color("fffaf0").srgb_to_linear(); _snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_snow)
-func _tune() -> void: Sfx.tune("tune_menu" if phase in [MENU, OVER] else "tune_pack" if phase != FIGHT else "tune_wood" if wood else "tune_roo" if arena.deacon.playing >= 0 and Deacon.D.cabs[arena.deacon.playing].id == "roo" else "" if Deacon.wears() and act == 1 and Loft.inside(me().position) else "tune_upper" if Deacon.wears() and act == 1 and Upper.inside(me().position) else "tune_jubilee" if Deacon.wears() and act == 1 else "tune_thursday" if act == 1 and arena.thursday.mood > .5 or Town.turn(round_number) == 2 else "tune_town" if Town.turn(round_number) else ["tune_fight", "tune_fitting", "tune_coat"][act - 1])
+func _tune() -> void: Sfx.tune("tune_menu" if phase in [MENU, OVER] else "tune_pack" if phase == PAY or hud.open != "" else "tune_evening" if phase == PACK and not Deacon.wears() and arena.thursday.mood <= .5 else "tune_wood" if wood else "tune_roo" if arena.deacon.playing >= 0 and Deacon.D.cabs[arena.deacon.playing].id == "roo" else "" if Deacon.wears() and act == 1 and Loft.inside(me().position) else "tune_upper" if Deacon.wears() and act == 1 and Upper.inside(me().position) else "tune_jubilee" if Deacon.wears() and act == 1 else "tune_thursday" if act == 1 and arena.thursday.mood > .5 or phase == PACK or Town.turn(round_number) == 2 else "tune_town" if Town.turn(round_number) else ["tune_fight", "tune_fitting", "tune_coat"][act - 1])
 ## One act ends and the next begins: a moment to breathe, everybody up again, and somebody new steps out where the last one fell.
 @rpc("authority", "call_local", "reliable")
 func _new_act(n: int, at: Vector3) -> void:
@@ -138,17 +139,16 @@ func boss() -> Monster:
 	return null
 
 func stopped() -> bool: return _stop > 0.
-## A blow that ought to be felt. 1 holds everything still for a moment; 2 also shows it as two drawings in black and white, though never more often than every three quarters
-## of a second, and not at all if the player doesn't want the picture to flash.
+## A blow that ought to be felt. 1 holds everything still for a moment; 2 also shows it as a drawing in ink, round the blow, which then dissolves: never more often than every
+## second and a quarter, and not at all if the player doesn't want the picture to flash.
 func impact(at: Vector3, power: int) -> void:
 	_stop = maxf(_stop, .05 if power == 1 else .1); Studio.it.hurry()
 	if power < 2 or not flashes or Net.clock() < _impact_again or _flash_for > 0. or camera.is_position_behind(at): return
-	_impact_again = Net.clock() + .75; _drawing = 1; _drawn_for = 0.; Look.impact(1, camera.unproject_position(at)); Sfx.play("impact", null, .9)
+	_impact_again = Net.clock() + 1.25; _drawing = true; _drawn_for = 0.; Look.impact(1., camera.unproject_position(at)); Sfx.play("impact", null, .9)
 func _draw_impact(dt: float) -> void:
 	_stop = maxf(0., _stop - dt)
-	if _drawing == 0: return
-	_drawn_for += dt; if _drawn_for < .045: return
-	_drawn_for = 0.; _drawing = 2 if _drawing == 1 else 0; Look.impact(_drawing)
+	if not _drawing: return
+	_drawn_for += dt; var much := 1. - smoothstep(.05, .2, _drawn_for); _drawing = much > 0.; Look.impact(much)
 func clang() -> void:
 	_stop = maxf(_stop, .07)
 	if flashes and Net.clock() > _flash_again: _flash_for = .16; _flash_again = Net.clock() + .9; recolour()
@@ -171,7 +171,7 @@ func film_from(rounds: Array) -> void:
 func film() -> float: return smoothstep(0., .16, _film.t) * (1. - smoothstep(_film.long - .22, _film.long, _film.t)) if _film else 0.
 func me() -> Hero: return heroes.get(Net.id())
 func fighting() -> bool: return phase == FIGHT
-func free_to_move() -> bool: return not waiting and not paused and phase in [FIGHT, PAY] and not hud.packing() and not hud.talking()
+func free_to_move() -> bool: return not waiting and not paused and phase in [PACK, FIGHT, PAY] and not hud.packing() and not hud.talking()
 func in_fight() -> bool: return seats.has(Net.id()) and seats[Net.id()].playing
 func living() -> int: return monsters.size()
 
@@ -210,7 +210,7 @@ func _seat(p: int, who: String, who_is: String) -> void:
 	var used := seats.values().map(func(s): return s.seat) + away.values().filter(func(a): return a.until > Net.real()).map(func(a): return a.seat.seat); var n := 0
 	while n in used and n < Net.SEATS - 1: n += 1
 	if n in seats.values().map(func(s): return s.seat): n = 0; while n in seats.values().map(func(s): return s.seat): n += 1
-	seats[p] = {uid = who_is, name = who, seat = n, ready = false, kit = {swords = [""], shields = []}, playing = phase != FIGHT, dmg = 0., slain = 0, parries = 0, downs = 0}
+	seats[p] = {uid = who_is, name = who, seat = n, ready = false, kit = {swords = [""], shields = [], skill = {}}, playing = phase != FIGHT, dmg = 0., slain = 0, parries = 0, downs = 0}
 	_tell_seats()
 func _gone(p: int) -> void:
 	if not Net.is_host() or Net._going or not seats.has(p): return
@@ -289,11 +289,12 @@ func _seats(all: Dictionary) -> void:
 		if h == null:
 			h = Hero.new(); h.game = self; h.peer = p; h.seat = seats[p].seat; h.title = seats[p].name; h.mine = p == Net.id(); h.name = "Hero%d" % p; add_child(h); heroes[p] = h
 			h.equip(pack.stats() if h.mine else _kit_stats(seats[p].kit)); h.fresh(_place(h.seat))
-		if not h.mine and h.kit() != seats[p].kit: h.equip(_kit_stats(seats[p].kit))
+		if not h.mine and (h.kit() != {swords = seats[p].kit.swords, shields = seats[p].kit.shields} or h.stats.get("skill", {}) != seats[p].kit.get("skill", {})): h.equip(_kit_stats(seats[p].kit))
 		h.visible = seats[p].playing or phase != FIGHT
 	hud.changed()
-func _kit_stats(k: Dictionary) -> Dictionary: return {swords = k.swords.map(func(i): return Items.ALL[i].sword.merged({id = i}) if i != "" else {id = "", time = .36, reach = 1.7, arc = 100.}), shields = k.shields.map(func(i): return {id = i})}
+func _kit_stats(k: Dictionary) -> Dictionary: return {swords = k.swords.map(func(i): return Items.ALL[i].sword.merged({id = i}) if i != "" else {id = "", time = .36, reach = 1.7, arc = 100.}), shields = k.shields.map(func(i): return {id = i}), skill = k.get("skill", {})}
 func _place(n: int) -> Vector3:
+	if phase == PACK: return Evening.foot(n)
 	if Town.turn(round_number): return Town.foot(n, Town.turn(round_number))
 	if not candle.is_empty(): return Shrine.foot(n)
 	var a := .4 + n * TAU / 4.; return Vector3(cos(a), 0, sin(a)) * 10. + Vector3.UP * .05
@@ -301,7 +302,7 @@ func _place(n: int) -> Vector3:
 func _welcome(p: int, r: int, l: int, e: float, n: int, a: int, w: int) -> void:
 	Net.welcome = true; round_number = r; lives = l; total = n; _set_act(a); worn = w
 	# Whoever comes late gets what the others have earned so far.
-	pack.gold = 12 + 11 * (r - 1); pack.stitches = 2 * (r - 1); pack.offers.clear(); pack.roll(r, luck)
+	pack.gold = 12 + 11 * (r - 1); pack.stitches = 2 * (r - 1); pack.points = r; pack.offers.clear(); pack.roll(r, luck)
 	_enter(p, e); hud.changed()
 @rpc("authority", "call_remote", "reliable")
 func _came_in(all: Array) -> void: for i in range(0, all.size(), 5): _spawned(all[i], all[i + 1], all[i + 2], all[i + 3], all[i + 4])
@@ -321,11 +322,12 @@ func _enter(p: int, e: float) -> void:
 	var was := phase; phase = p; ends = e; var h := me()
 	match p:
 		PACK:
-			_clear(); _out_of_wood(); Sfx.tune("tune_pack")
+			_clear(); _out_of_wood()
 			if was == OVER: _begin_again()
 			elif was == PAY: pack.reroll = 1; pack.roll(round_number, luck); if won and round_number % 10 == 1 and round_number > 1: candles = Shrine.CANDLES; candle.erase("slot")   # new ones for the next ten
 			arena.shrine.show_candle()
-			for o in heroes.values(): o.visible = true; if o.mine: o.fresh(_place(o.seat))
+			for o in heroes.values(): o.visible = true; if o.mine: o.equip(pack.stats()); o.fresh(_place(o.seat)); yaw = Evening.towards(); pitch = -.12; o.yaw = yaw; o.look = yaw
+			_tune()
 		FIGHT:
 			_clear(); _out_of_wood(); _tune(); Sfx.play("horn"); _began = Net.now()
 			if h and in_fight(): h.equip(pack.stats()); h.fresh(_place(h.seat)); yaw = h.yaw
@@ -338,9 +340,9 @@ func _enter(p: int, e: float) -> void:
 			monsters.clear(); _vacuum()
 			if h and h.down: h.rise(.5)
 			var once := "%d %d %s" % [round_number, lives, won]; if once == _paid: hud.changed(); return
-			_paid = once; var g := pack.income(round_number) if won else 5 + round_number / 2; var s: int = 2 + int(pack.stats().stitches); pack.gold += g; pack.stitches += s; earned = {gold = g, stitches = s}
+			_paid = once; var g := pack.income(round_number) if won else 5 + round_number / 2; var s: int = 2 + int(pack.stats().stitches); pack.gold += g; pack.stitches += s; pack.points += int(won); earned = {gold = g, stitches = s}
 			if wood and won: wood_done = true; pack.gold += 20; pack.stitches += 2; earned.gold += 20; earned.stitches += 2; g += 20; s += 2
-			hud.banner(("THE LION'S SHARE" if wood else "ROUND CLEARED") if won else "OVERRUN", "+%d gold   +%d stitches%s" % [g, s, "" if won else "   Lives left: %d" % lives])
+			hud.banner(("THE LION'S SHARE" if wood else "ROUND CLEARED") if won else "OVERRUN", "+%d gold   +%d stitches%s%s" % [g, s, "   +1 skill point" if won else "", "" if won else "   Lives left: %d" % lives])
 		OVER: Sfx.tune("tune_menu"); _clear(); _out_of_wood(); if won and lives > 0: Shrine.snuff(run)   # nothing to go back for
 	hud.changed()
 func _clear() -> void:
@@ -377,9 +379,9 @@ func _run_round(dt: float) -> void:
 	# Getting each other up: stand beside whoever is down.
 	for h in heroes.values():
 		if not h.down or not seats[h.peer].playing: _reviving.erase(h.peer); continue
-		var helped := false
-		for o in heroes.values(): if o != h and not o.down and seats[o.peer].playing and o.position.distance_to(h.position) < 2.: helped = true
-		_reviving[h.peer] = clampf(_reviving.get(h.peer, 0.) + (dt / 2.4 if helped else -dt), 0., 1.)
+		var helped := 0.
+		for o in heroes.values(): if o != h and not o.down and seats[o.peer].playing and o.position.distance_to(h.position) < 2.: helped = maxf(helped, 2. if o.has("hands") else 1.)
+		_reviving[h.peer] = clampf(_reviving.get(h.peer, 0.) + (dt / 2.4 * helped if helped > 0. else -dt), 0., 1.)
 		if _reviving[h.peer] >= 1.: _reviving.erase(h.peer); _risen.rpc(h.peer, .5)
 	var up := 0
 	for p in seats: if seats[p].playing and heroes.has(p) and not heroes[p].down: up += 1
@@ -412,14 +414,22 @@ func ready_up(on: bool) -> void:
 	if Net.mode == "between": _want_ready = 1 if on else -1; if seats.has(Net.id()): seats[Net.id()].ready = on; hud.changed()
 	if Net.is_host(): _set_ready(1, on, _my_kit())
 	elif Net.mode == "client": _ready_said.rpc_id(1, on, _my_kit())
-func _my_kit() -> Dictionary: var s := pack.stats(); return {swords = s.swords.map(func(i): return i.id), shields = s.shields.map(func(i): return i.id)}
+## What I carry now, after a visit to the counter: on me, and on the others' copies of me.
+func repack() -> void:
+	var h := me(); if h == null or phase != PACK: return
+	h.equip(pack.stats()); h.hp = h.top_hp
+	if Net.is_host() and seats.has(1): seats[1].kit = _my_kit(); _tell_seats()
+	elif Net.mode == "client": _kit_said.rpc_id(1, _my_kit())
+@rpc("any_peer", "call_remote", "reliable")
+func _kit_said(kit: Dictionary) -> void: var p := multiplayer.get_remote_sender_id(); if Net.is_host() and phase == PACK and seats.has(p): seats[p].kit = kit; _tell_seats()
+func _my_kit() -> Dictionary: var s := pack.stats(); return {swords = s.swords.map(func(i): return i.id), shields = s.shields.map(func(i): return i.id), skill = pack.skills.duplicate()}
 @rpc("any_peer", "call_remote", "reliable")
 func _ready_said(on: bool, kit: Dictionary) -> void: if Net.is_host(): _set_ready(multiplayer.get_remote_sender_id(), on, kit)
 func _set_ready(p: int, on: bool, kit: Dictionary) -> void:
 	if not seats.has(p) or phase != PACK: return
 	seats[p].ready = on; seats[p].kit = kit; _tell_seats()
-	# Once somebody is ready, the others have three quarters of a minute.
-	var any := seats.values().any(func(s): return s.ready); var e := (ends if ends > 0. else Net.now() + 45.) if any and seats.size() > 1 else 0.
+	# Once somebody is ready, the others have three minutes, wherever they've got to.
+	var any := seats.values().any(func(s): return s.ready); var e := (ends if ends > 0. else Net.now() + 180.) if any and seats.size() > 1 else 0.
 	if e != ends: _ends.rpc(e)
 	_check_ready()
 func _check_ready() -> void: if not waiting and phase == PACK and not seats.is_empty() and seats.values().all(func(s): return s.ready): _phase(FIGHT)
@@ -471,7 +481,7 @@ func _begin_again() -> void:
 	else: _catch_up(candle.round)
 	hud.say("It was still burning. Round %d, and the bag you had" % candle.round)
 ## What the others have earned by now, for whoever wasn't there.
-func _catch_up(r: int) -> void: pack = Pack.new(); pack.gold = 12 + 11 * (r - 1); pack.stitches = 2 * (r - 1); pack.roll(r, luck)
+func _catch_up(r: int) -> void: pack = Pack.new(); pack.points = r; pack.gold = 12 + 11 * (r - 1); pack.stitches = 2 * (r - 1); pack.roll(r, luck)
 ## A game taken up again on another day.
 func _from_file() -> void:
 	var d := resume; run = d.run; round_number = d.round; act = d.act; wood_done = d.get("wood_done", false); candles = d.left; candle = {run = run, round = d.round, act = d.act, wood_done = wood_done, left = d.left, slot = d.slot, again = true}; _set_act(act); pack = Pack.from_kept(d.pack); _mine = {run = run, pack = d.pack}; arena.shrine.show_candle()
@@ -511,17 +521,18 @@ func slain(m: Monster, by: int) -> void:
 	m.state = Monster.DEAD
 	if seats.has(by): seats[by].slain += 1
 	if m.kind == "hamper" and not Arena.lost(m.position): for i in 3: call_up("purse", m.position + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * .7)
-	_slain.rpc(m.id, m.position)
+	_slain.rpc(m.id, m.position, by)
 	if m.kind == "lion": _split_at = Net.now() + 3.; _halved.rpc(m.position); for h in heroes.values(): if h.down and seats[h.peer].playing: _risen.rpc(h.peer, .5)
 	if m.kind in ["heads", "tails"]: for o in monsters.values(): if o != m and o.kind in Monster.LIONS and o.alive(): o.alone = true; hud.bark(o.kind, Tale.ALONE[o.kind], true)
 	if m.boss() and last_fight() and m.kind != "coat":
-		_queue.clear(); for o in monsters.values(): o.state = Monster.DEAD; _slain.rpc(o.id, o.position)
+		_queue.clear(); for o in monsters.values(): o.state = Monster.DEAD; _slain.rpc(o.id, o.position, 0)
 		var n := Monster.ACTS.find(m.kind) + 2; _act_soonest = Net.now() + 3.4; _next_act = Net.now() + 75.; _listening = seats.keys().filter(func(p): return seats[p].playing); _new_act.rpc(n, Arena.nearest(Town.base(m.position), m.position, 2.) if m.position.y < 1. else m.position)
 		for h in heroes.values(): if h.down and seats[h.peer].playing: _risen.rpc(h.peer, .5)
 @rpc("authority", "call_local", "reliable")
-func _slain(i: int, at: Vector3) -> void:
+func _slain(i: int, at: Vector3, by: int) -> void:
 	var m: Monster = monsters.get(i)
 	if m == null: return
+	if by == Net.id() and me() and not Arena.lost(at): me().popped(at)
 	monsters.erase(i); m.state = Monster.DEAD; var c: String = {snapcase = "coral", purse = "plum", hatbox = "pink", duffel = "teal", hamper = "wood", trunk = "navy", wardrobe = "plum", fitting = "plum", coat = "coral", lion = "gold", heads = "pale", tails = "plum"}[m.kind]
 	if not Arena.lost(at):
 		Fx.papers(self, m.chest(), Vector3.UP * 6.5, 2 + int(m.k.r * 5.), 5, ["coral", "teal", "pale:2", "pink"].pick_random(), 1.3)
@@ -822,10 +833,11 @@ func _read_keys(h: Hero) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if phase == MENU: return
 	if arena.deacon.playing >= 0 and free_to_move(): arena.deacon.press(e); return
+	if Hands.hit(e, "pause") and hud.open != "" and phase == PACK and not paused: Sfx.play("back"); hud.counter(""); return
 	if Hands.hit(e, "pause"): pause(not paused); return
 	var h := me()
 	if h == null or not free_to_move(): return
-	if Hands.hit(e, "use") and (arena.wood.use(h) or arena.shrine.use(h) or arena.town.use(h) or arena.deacon.use(h) or arena.thursday.use(h) or arena.line.use(h) or arena.train.use(h)): return
+	if Hands.hit(e, "use") and (arena.evening.use(h) or arena.wood.use(h) or arena.shrine.use(h) or arena.town.use(h) or arena.deacon.use(h) or arena.thursday.use(h) or arena.line.use(h) or arena.train.use(h)): return
 	if h.driving() and not e is InputEventMouseMotion:
 		if Hands.hit(e, "hit"): arena.train.ask("horn", 0)
 		elif Hands.hit(e, "jump") or Hands.hit(e, "dash"): arena.train.ask("let", 0); h.jump_now = Hands.hit(e, "jump")
@@ -845,7 +857,7 @@ func pause(on: bool) -> void:
 	if Net.mode == "solo": Net.hold(on); get_tree().paused = on   # with friends it goes on without you
 func _process(dt: float) -> void:
 	Train.seen = Net.now(); for o in heroes.values(): o.carry()
-	var want := Input.MOUSE_MODE_CAPTURED if phase in [FIGHT, PAY] and not paused and not hud.packing() and not Net.args.has("lab") else Input.MOUSE_MODE_HIDDEN if Hands.pad else Input.MOUSE_MODE_VISIBLE
+	var want := Input.MOUSE_MODE_CAPTURED if phase in [PACK, FIGHT, PAY] and not paused and not hud.packing() and not Net.args.has("lab") else Input.MOUSE_MODE_HIDDEN if Hands.pad else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want: Input.mouse_mode = want
 	_shake = maxf(0., _shake - dt * 1.6); var h := me()
 	if h and free_to_move() and arena.deacon.playing < 0: var s := Hands.stick(false); yaw -= s.x * absf(s.x) * 3.6 * dt * turning; pitch = clampf(pitch - s.y * absf(s.y) * 2.4 * dt * turning, -1.25, .55)

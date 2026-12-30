@@ -174,6 +174,6 @@ func says(w: String) -> String:
 		"rod": return "{use} Cast a line" if _cast.is_empty() else "{use} NOW!" if Net.clock() > _cast.bite else "{use} Wait for it..."
 	return "{use} Let it go by" if Train.sets.get("call_" + w, 0) else "{use} Flag down the train"
 func paint(on: CanvasItem, hud: Hud, h: Hero) -> void:
-	if not game.phase in [game.FIGHT, game.PAY]: return
+	if not game.phase in [game.PACK, game.FIGHT, game.PAY]: return
 	var w := at(h); if w == "": return
 	var words := says(w); var S: Vector2 = hud.view.size; var hot: bool = w == "rod" and not _cast.is_empty() and Net.clock() > _cast.bite; var q := Vector2(S.x / 2., S.y - 62).round(); var n := Hands.long(words); Px.panel(on, Rect2((q - Vector2(n / 2. + 6, 5)).round(), Vector2(n + 12, 16)), Look.ink(), hud.c("bad" if hot else "gold", 1 if hot else 2)); Hands.line(on, q, words, hud.c("pale", 2), 1)

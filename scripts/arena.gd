@@ -17,6 +17,7 @@ var town: Town
 var thursday: Thursday
 var line: Line
 var deacon: Deacon
+var evening: Evening
 static var hill: Dictionary = data.hill       # the one with the shrine on it, which counts as a part of the ground
 var _down: Node3D
 var _up: Node3D
@@ -67,7 +68,7 @@ func _ready() -> void:
 	pad.queue_free()
 	for l in data.lamps: Fx.lasting(self, Vector3(l[0], l[1] + .2, l[2]), "glow:2", 1, 4, 2.4, .1, Vector3.UP * .5, .45, 3.)   # moths
 	for i in 4: var a := i * TAU / 4. + .5; _steam.append(Fx.lasting(self, Vector3(cos(a) * 7.5, .2, sin(a) * 7.5), "pale:2", 1, 7, 1.5, .55, Vector3(cos(a) * .5, 1.6, sin(a) * .5), .25)); _steam[-1].emitting = false
-	shrine = Shrine.new(); add_child(shrine); shrine.setup(self, body, see); thursday = Thursday.new(); add_child(thursday); thursday.setup(self); town = Town.new(); add_child(town); town.setup(self, body, see); line = Line.new(); add_child(line); line.setup(self, body, see); deacon = Deacon.new(); add_child(deacon); deacon.setup(self); map(); wood.setup(self)
+	shrine = Shrine.new(); add_child(shrine); shrine.setup(self, body, see); thursday = Thursday.new(); add_child(thursday); thursday.setup(self); town = Town.new(); add_child(town); town.setup(self, body, see); line = Line.new(); add_child(line); line.setup(self, body, see); deacon = Deacon.new(); add_child(deacon); deacon.setup(self); map(); wood.setup(self); evening = Evening.new(); add_child(evening); evening.setup(self)
 ## Lets go of everything, as the game shuts down.
 static func tidy() -> void: _blasts.clear(); _walkers.clear()
 func _shape(to: Node3D, s: Shape3D, at: Vector3, yaw := 0.) -> void: var c := CollisionShape3D.new(); c.shape = s; c.position = at; c.rotation.y = yaw; to.add_child(c)
@@ -237,7 +238,7 @@ func _swing(dt: float) -> void:
 		if s.at.distance_squared_to(eye) > 2500.: continue
 		var r := Train.rumble(s.at); s.spring.step(dt, Transform3D(), wind(s.at), Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 26. * r if r > .02 else Vector3.ZERO)   # what hangs rattles as it comes by
 	var n := int(Net.now() / 13.)
-	if n != _gusts and g.phase == g.FIGHT and not wood.here: _gusts = n; var a := .8 + .5 * sin(Net.now() * .13); var d := Vector3(cos(a), 0, sin(a)); for k in 6: Fx.papers(g, -d * 17. + d.rotated(Vector3.UP, PI / 2.) * (k - 2.5) * 5. + Vector3.UP * randf_range(1., 4.), d * 15. + Vector3.UP * 1.5, 2, 4, "pale:2", 2.4)
+	if n != _gusts and g.phase in [g.FIGHT, g.PACK] and not wood.here: _gusts = n; var a := .8 + .5 * sin(Net.now() * .13); var d := Vector3(cos(a), 0, sin(a)); for k in 6: Fx.papers(g, -d * 17. + d.rotated(Vector3.UP, PI / 2.) * (k - 2.5) * 5. + Vector3.UP * randf_range(1., 4.), d * 15. + Vector3.UP * 1.5, 2, 4, "pale:2", 2.4)
 
 # For monsters ----------------------------------------------------------------------------
 

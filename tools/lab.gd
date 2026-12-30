@@ -36,6 +36,8 @@ func _ready() -> void:
 	if Net.args.get("online", "") in ["open", "shut", "logic"]: add_child(load("res://tools/online.gd").new())
 	if Net.args.has("under"): add_child(load("res://tools/under.gd").new())
 	if Net.args.has("winter"): add_child(load("res://tools/winter.gd").new())
+	if Net.args.has("feet"): add_child(load("res://tools/feet.gd").new())
+	if Net.args.has("evening"): add_child(load("res://tools/evening.gd").new())
 	if Net.args.has("blades"): add_child(load("res://tools/blades.gd").new())
 	if Net.args.has("show"): add_child(load("res://tools/show.gd").new())
 	if Net.args.has("shrine"): add_child(load("res://tools/shrine.gd").new())
@@ -64,7 +66,7 @@ func game() -> Node: return get_tree().current_scene
 func note(k: String) -> void: log[k] = log.get(k, 0) + 1
 func drives(h: Hero) -> bool:
 	if Net.args.has("tales"): return true
-	if Net.args.has("drill") or Net.args.has("pose") or Net.args.has("acts") or Net.args.has("burst") or Net.args.has("under") or Net.args.has("ride") or Net.args.has("blades") or Net.args.has("show") or Net.args.has("winter") or Net.args.has("shrine") or Net.args.has("town") or Net.args.has("thu") or Net.args.has("rail") or not Net.args.get("fun", "keys") in ["keys", "hands", "music"] or Net.args.has("reel") and Net.args.reel != "guest": return true
+	if Net.args.has("drill") or Net.args.has("feet") or Net.args.has("evening") or Net.args.has("pose") or Net.args.has("acts") or Net.args.has("burst") or Net.args.has("under") or Net.args.has("ride") or Net.args.has("blades") or Net.args.has("show") or Net.args.has("winter") or Net.args.has("shrine") or Net.args.has("town") or Net.args.has("thu") or Net.args.has("rail") or not Net.args.get("fun", "keys") in ["keys", "hands", "music"] or Net.args.has("reel") and Net.args.reel != "guest": return true
 	if not Net.args.has("bot"): return false
 	_play(h, get_physics_process_delta_time()); return true
 func _play(h: Hero, dt: float) -> void:
@@ -102,7 +104,8 @@ func _go(h: Hero, to: Vector3, near: float) -> void:
 	h.move = flat.normalized().rotated(h.look) if flat.length() > .3 else Vector2.ZERO
 	if (d.y > 1. and flat.length() < 6. or h.is_on_wall()) and Net.clock() > _jumped: h.jump_now = true; _jumped = Net.clock() + .36
 func _pack_up(g: Node) -> void:
-	var p: Pack = g.pack
+	var p: Pack = g.pack; var how: String = Net.args.get("learn", "none"); var some := ["wide", "coat", "pop", "eye", "ring", "still", "answer", "fuse", "feet", "lunch", "march", "arm", "bristle", "thunder", "hang", "start"] if how == "mix" else Skills.of(how) if how != "none" else []
+	for k in some: p.learn(k)
 	for n in 14:
 		for i in p.offers.size():
 			var o: Variant = p.offers[i]; if o == null or p.price(o.id) > p.gold: continue

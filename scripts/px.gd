@@ -32,6 +32,13 @@ static func write(on: CanvasItem, at: Vector2, s: String, c: Color, k := 1, alig
 		for i in s.length():
 			if s[i] == " ": continue
 			var g: int = _at.get(s[i], _at["?"]); on.draw_texture_rect_region(_fat if fat else _tex, Rect2(at + Vector2((i * 6 - 2) * k, -2 * k), Vector2(9, 9) * k), Rect2(g * 9, 0, 9, 9), Color(line, c.a) if fat else c)
+## The same letters leaning over, for what is said in passing: the upper rows of each stand a little to the right.
+static func lean(on: CanvasItem, at: Vector2, s: String, c: Color) -> void:
+	if _tex == null: _make()
+	s = s.to_upper(); at = at.round()
+	for i in s.length():
+		if s[i] == " ": continue
+		var g: int = _at.get(s[i], _at["?"]); for q in [[2, 2, 1.], [4, 3, 0.]]: on.draw_texture_rect_region(_tex, Rect2(at + Vector2(i * 6 - 2 + q[2], q[0] - 2), Vector2(9, q[1])), Rect2(g * 9, q[0], 9, q[1]), c)
 static func fold(s: String, most: int) -> PackedStringArray:
 	var out := PackedStringArray(); var row := ""
 	for w in s.split(" "):

@@ -15,10 +15,14 @@ func _ready() -> void:
 		"fx":
 			await get_tree().create_timer(1.).timeout; h.fresh(_r(Vector3(12.6, .05, 1.6))); g.yaw = 1.55 + TURN; g.pitch = -.06; h.look = 1.55 + TURN; h._safe = 1e9; h.held = 1; m = _foe("trunk", _r(Vector3(9.7, 0, .7))); m.hp = 1e5; m.top_hp = 1e5
 			for n in 3: h.attack_now = true; await _until(func(): return h._swing_shown > h._swing_long * [.4, .4, .46][n], 1.); await _shoot(str(n)); await get_tree().create_timer(.22).timeout
-			await get_tree().create_timer(1.).timeout; h.attack_now = true; await _until(func(): return g._drawing == 1, 1.); g._drawn_for = -9.; await _shoot("3"); Look.impact(2); await _shoot("4"); g._drawn_for = 1.; await get_tree().create_timer(.8).timeout
+			await get_tree().create_timer(1.).timeout; h.attack_now = true; await _until(func(): return g._drawing, 1.); g._drawn_for = -9.; await _shoot("3"); Look.impact(.5); await _shoot("4"); g._drawn_for = 1.; await get_tree().create_timer(.8).timeout
 			m.blow(5., Vector3.ZERO, 6., .4, 0., 1); m.stun_for = 99.; m.go(Monster.STUN); h.move = Vector2(1, 0); h.dash_now = true; await get_tree().create_timer(.1).timeout; await _shoot("5"); h.move = Vector2.ZERO
 			h.position = _r(Vector3(12.6, .05, 1.6)); await get_tree().create_timer(.4).timeout; h.look = 1.55 + TURN; m.hp = 1.; g.strike([{id = m.id, dmg = 50., push = _r(Vector3(-8, 3, 0)), burn = 0., slow = 0., stun = 0., crit = true}], "hit_big"); await get_tree().create_timer(.16).timeout; await _shoot("6")
 			g._set_act(3); m = _foe("coat", _r(Vector3(10.0, 0, .3))); m.target = h; await get_tree().create_timer(.9).timeout; m.attack = Monster.CUT; m.go(Monster.WINDUP); await _until(func(): return m.state == Monster.STRIKE, 2.); await get_tree().create_timer(.05).timeout; await _shoot("7")
+		"impact":   # with --write-movie: three great blows, in three rounds' colours, every frame of them
+			h._safe = 1e9; h.fresh(_r(Vector3(12.6, .05, 1.6))); g.yaw = 1.55 + TURN; g.pitch = -.06; h.look = 1.55 + TURN; m = _foe("trunk", _r(Vector3(9.7, 0, .7))); m.hp = 1e5; m.top_hp = 1e5
+			for r in [1, 5, 7]: g.round_number = r; await get_tree().create_timer(1.7).timeout; print("POSE IMPACT %d %d" % [r, Engine.get_frames_drawn()]); g.impact(m.chest(), 2)
+			await get_tree().create_timer(.6).timeout
 		"acts":
 			_foe("wardrobe", _r(Vector3(7.4, .3, .4))); h.fresh(_r(Vector3(12.6, .05, 1.6))); g.yaw = 1.5 + TURN; g.pitch = .02; h._safe = 1e9; g.boss().position = _r(Vector3(7.4, .3, .4)); g.boss().take(1e9, 1); await get_tree().create_timer(3.1).timeout; await _shoot("0"); await _until(func(): return g.boss() != null, 5.); m = g.boss(); m.target = h
 			for n in 3:

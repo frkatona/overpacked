@@ -190,7 +190,7 @@ func _round(t: float, s: Vector3) -> Dictionary:
 	if s.z == 0.: p.a = 0.; p.to = s.y
 	return p
 func _decide(t: float) -> void:
-	if driver: var h: Hero = game.heroes.get(driver); if h == null or not h.aboard or h.down or not game.phase in [game.FIGHT, game.PAY]: worked(driver, "let", 0)
+	if driver: var h: Hero = game.heroes.get(driver); if h == null or not h.aboard or h.down or not game.phase in [game.PACK, game.FIGHT, game.PAY]: worked(driver, "let", 0)
 	if piece.gone:
 		if t >= piece.back: _put(_run(piece.back))
 		return
@@ -217,7 +217,7 @@ func _decide(t: float) -> void:
 ## Somebody has done something to it.
 func worked(p: int, what: String, to: int) -> void:
 	var h: Hero = game.heroes.get(p); var t := Net.now()
-	if what != "let" and (h == null or h.down or not game.phase in [game.FIGHT, game.PAY]): return
+	if what != "let" and (h == null or h.down or not game.phase in [game.PACK, game.FIGHT, game.PAY]): return
 	match what:
 		"halt", "points", "pace":
 			if h.position.distance_to(_desk()) > 6. or what == "points" and busy(t): _tell(); return
@@ -418,7 +418,7 @@ func _noise(s: Vector3) -> void:
 	if riding: Sfx.hum("loop_air", eye, clampf(f * .4, 0., .5), .7 + .5 * f)
 ## Sparks, dust, light, what jumps about on the platform, and what the hands and the eyes feel of it.
 func _sights(dt: float, s: Vector3, h: Hero, riding: bool) -> void:
-	var g := game; var way := heading(g.camera.global_position, seen) if riding else Arena.train_way(); var u := Arena.u; var here := Arena.under_world(Vector2(K.u, 0), u.bed + 1.5); var below: bool = h != null and Arena.is_under(h.position) and not riding; var fight: bool = g.phase in [g.FIGHT, g.PAY]
+	var g := game; var way := heading(g.camera.global_position, seen) if riding else Arena.train_way(); var u := Arena.u; var here := Arena.under_world(Vector2(K.u, 0), u.bed + 1.5); var below: bool = h != null and Arena.is_under(h.position) and not riding; var fight: bool = g.phase in [g.PACK, g.FIGHT, g.PAY]
 	var flick := s.x > -55. and s.x < 45. and s.y > 9.; for i in u.lamps.size(): arena._lamps[i].light_energy = 2.6 if not flick or fmod(seen * 11. + i * 1.7, 2.) < 1.4 else .5
 	_judder = clampf((-s.z - 2.) / 6., 0., 1.) * minf(1., s.y / 2.)
 	if _judder > 0. and randf() < dt * 46. * (.35 + _judder): for k in 2: _grind(s.x - .6 - randf() * (long() - 2.), .75 + s.y * .012, 9 if k else 5, 9. + s.y * .4)   # braking throws them forward
@@ -479,7 +479,7 @@ func says(id: String) -> String:
 func paint(on: CanvasItem, hud: Hud, h: Hero) -> void:
 	var S: Vector2 = hud.view.size; var ink := Look.ink()
 	if dark > 0.: var n := 18; for i in n: var f := clampf(dark * 1.7 - (i % 3) * .3, 0., 1.); on.draw_rect(Rect2(0, i * S.y / n, S.x, ceilf(S.y / n * f)), ink)
-	if h == null or not game.phase in [game.FIGHT, game.PAY] or h.down: return
+	if h == null or not game.phase in [game.PACK, game.FIGHT, game.PAY] or h.down: return
 	if h.aboard: _strip(on, hud)
 	if driver != h.peer:
 		var c := near(h); if c.is_empty() or game.camera.is_position_behind(c.at): return

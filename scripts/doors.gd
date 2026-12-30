@@ -59,7 +59,7 @@ func ripple(i: int) -> void:
 	for k in [i, all[i].to]:
 		_ripple[k] = 0.; var d: Dictionary = all[k]; Fx.sparks(game, d.at.origin + d.out * .2, d.out, d.tint + ":2", 16, 13., .24, 40.); Fx.burst(game, d.at.origin + d.out * .3, d.tint + ":2", 10, 5., .2, 1., 3); Fx.star(game, d.at.origin + d.out * .3, "pale:2", 1.5); Fx.papers(game, d.at.origin + d.out * .3, d.out * 5. + Vector3.UP * 2., 4); Arena.blast(d.at.origin, 5., 9.); Sfx.play("door", d.at.origin, .9, 1. if k == i else 1.2)
 func _process(dt: float) -> void:
-	var cam: Camera3D = game.camera; var near := []; looking.clear(); var on: bool = game.phase in [game.FIGHT, game.PAY] and not game.hud.packing() and cam != null; var rect := get_viewport().get_visible_rect()
+	var cam: Camera3D = game.camera; var near := []; looking.clear(); var on: bool = game.phase in [game.PACK, game.FIGHT, game.PAY] and not game.hud.packing() and cam != null; var rect := get_viewport().get_visible_rect()
 	for i in all.size():
 		_ripple[i] += dt; var d: Dictionary = all[i]; for s in _live[i]: s.set_shader_parameter("tint", Look.colour(d.tint, 1)); s.set_shader_parameter("hot", Look.colour(d.tint, 2)); s.set_shader_parameter("dark", Look.colour("dark", 1)); s.set_shader_parameter("since", _ripple[i]); s.set_shader_parameter("open", 0.)
 		if not on: continue

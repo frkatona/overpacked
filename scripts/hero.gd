@@ -56,10 +56,16 @@ var _early := false        # pressed too soon, so this one is not in time any mo
 var _timed := false
 var _clean := false        # every one since the first of this string was in time
 var _landed_one := false
+var _clapped := false
 var _riposte := 0.         # just parried: the next is in time whenever it comes
 var _aim := 0.             # which way the blow goes, which in the air isn't always the way you face
 var _aerials := 0
 var _spiked := {}
+var _claps := 0            # blows in time, for the thunder
+var _wrath := 0.           # since a parry: an answer
+var _fresh_dash := 0.      # since a dash
+var _lent := 0.            # healing on its way to friends
+var _kept := false         # still here, once a round
 var boons := [0., 0., 0.]   # how much longer: faster feet, faster hands, less waiting
 var _picked := false       # the player has chosen a grip, so the pack doesn't
 var _struck := {}
@@ -157,12 +163,35 @@ func carry() -> void:
 	position = Train.world(_local, Train.seen); var way := Train.heading(position, Train.seen); var to := atan2(-way.x, -way.z)
 	if _faced != INF: var by := angle_difference(_faced, to); yaw += by; look += by; game.yaw += by   # it turns, and whoever stands on it turns with it
 	_faced = to
+## What this one has on file, on every copy: their own in the pack's sums, the others' as they last said.
+func has(k: String) -> bool: return stats.get("skill", {}).has(k)
+## Whether somebody near stands with me who has it, or I do.
+func beside(k: String) -> bool: return game.heroes.values().any(func(o): return (o == self or not o.down and o.visible and o.position.distance_to(position) < 9.) and o.has(k))
+## Something for me and whoever is near: healing, and quick hands and feet. The others hear of it, and each looks whether it reaches them.
+func lend(n: float, quick := false) -> void: game.did("lend", int(n * 10.), int(quick))
+func lent(n: float, quick: bool) -> void:
+	if down: return
+	if n > 0.: heal(n, true, false)
+	if quick: boons[0] = maxf(boons[0], 4.); boons[1] = maxf(boons[1], 4.); Sfx.play("boon", null, .5); Fx.ring(game, position + Vector3.UP * .2, 1.6, "gold:2", .3)
+## A blow all round, that isn't a swing.
+func _round_blow(at: Vector3, r: float, dmg: float, push: float, stun: float, sound: String, but := -1) -> void:
+	var hits := []; for m in game.monsters.values():
+		var d: Vector3 = m.position - at; if m.id != but and m.alive() and Vector2(d.x, d.z).length() < r + m.k.r and absf(d.y) < 3.4: hits.append({id = m.id, dmg = dmg * randf_range(.93, 1.07), push = (Vector3(d.x, 0, d.z).normalized() + Vector3.UP * .4) * push, burn = 0., slow = 0., stun = stun, crit = false})
+	game.strike(hits, sound)
+## What comes with the end of a string that was in time all through.
+func _string_ends(dmg: float) -> void:
+	if has("ring"): Fx.ring(game, position + Vector3.UP * .4, 4.6, "coral:2", .35); game.did("rings", 46, 0); _round_blow(position, 4.6, dmg * .7, 7., .2, "bang")
+	if has("encore"): lent(8., true); lend(8., true)
+## Something I burst hurts what is beside it.
+func popped(at: Vector3) -> void:
+	if not has("pop"): return
+	get_tree().create_timer(.13, false).timeout.connect(func(): if game.fighting() and not down: Fx.ring(game, at + Vector3.UP * .4, 2.9, "coral:2", .22); _round_blow(at, 2.9, (13. + 2. * game.round_number) * stats.all, 5., 0., ""))
 func body_at() -> Vector3: return get_global_transform_interpolated().origin if mine and not aboard else global_position
 func _off() -> void: _faced = INF; if aboard: aboard = false; if mine: physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT; reset_physics_interpolation()
 func fresh(at: Vector3) -> void:
 	if fin: fin.end()
 	_off(); boons = [0., 0., 0.]; kneel = -1.; if mine and game.arena.deacon: game.arena.deacon.leave()
-	hp = top_hp; stamina = 100.; down = false; _revived = false; velocity = Vector3.ZERO; position = at; plunging = false; _swing = -1.; riding = -1; _safe = 1.; _knock = Vector3.ZERO; yaw = atan2(at.x, at.z) if not Town.here(at) else Town.facing(Town.side_at(at)); look = yaw; _side = Town.side_at(at); _said.clear(); reset_physics_interpolation(); streak = 0; _string = -1; _since = 9.; _beat_at = 0.; _riposte = 0.
+	hp = top_hp; stamina = 100.; down = false; _revived = false; _kept = false; _claps = 0; _wrath = 0.; _fresh_dash = 0.; _lent = 0.; velocity = Vector3.ZERO; position = at; plunging = false; _swing = -1.; riding = -1; _safe = 1.; _knock = Vector3.ZERO; yaw = atan2(at.x, at.z) if not Town.here(at) else Town.facing(Town.side_at(at)); look = yaw; _side = Town.side_at(at); _said.clear(); reset_physics_interpolation(); streak = 0; _string = -1; _since = 9.; _beat_at = 0.; _riposte = 0.
 ## Put down somewhere else, as they are.
 func whisk(at: Vector3, face: float) -> void:
 	_off(); position = at; velocity = Vector3.ZERO; plunging = false; _swing = -1.; _dash = 0.; riding = -1; _safe = maxf(_safe, 1.6); yaw = face; look = face; game.yaw = face; _said.clear(); reset_physics_interpolation()
@@ -171,7 +200,7 @@ func sword() -> Dictionary: return stats.swords[clampi(held, 0, stats.swords.siz
 func shield() -> Dictionary:
 	if grip == "shield" and stats.shields.size(): return stats.shields[clampi(guard_held, 0, stats.shields.size() - 1)]
 	var s := sword(); if s.id == "": return {}
-	return {id = "", level = s.get("level", 1), block = {one = .45, two = .6, pair = .4}.get(grip, .45), tire = 1.5, window = .035 if grip == "one" else .0, bash = .7, thorns = 0., ring = 0., mirror = 1.}
+	return {id = "", level = s.get("level", 1), block = {one = .45, two = .6, pair = .4}.get(grip, .45), tire = 1.5 * (.65 if has("arm") else 1.), window = (.035 if grip == "one" else .0) + (.06 if has("eye") else 0.), bash = .7, thorns = 14. if has("bristle") else 0., ring = 0., mirror = 1.}
 ## The sword in the other hand, or -1.
 func other() -> int: return (held + 1) % stats.swords.size() if grip == "pair" and stats.swords.size() > 1 else -1
 ## What the hands could do with what's in the pack.
@@ -198,7 +227,7 @@ func _physics_process(dt: float) -> void:
 	if game.stopped(): return   # held for the blink of a blow; what is pressed meanwhile is kept
 	for i in 3: boons[i] = maxf(0., boons[i] - dt)
 	_safe -= dt; _dash_wait -= dt * (2.4 if boons[2] > 0. else 1.); _tired -= dt; _stagger -= dt; _combo_rest -= dt; _jump_soon = .12 if jump_now else _jump_soon - dt
-	_fin_wait -= dt
+	_fin_wait -= dt; _wrath -= dt; _fresh_dash -= dt
 	if fin: _finishing(dt); return
 	if kneel >= 0.: _pray(dt)
 	var able: bool = kneel < 0. and not down and _stagger <= 0. and game.free_to_move() and not driving() and playing < 0
@@ -211,18 +240,19 @@ func _physics_process(dt: float) -> void:
 	blocking = up; raised += dt
 	if _tired <= 0. and not (blocking and raised > .4): stamina = minf(100., stamina + 34. * dt)
 	# Running
-	var pace: float = SPEED * stats.speed * (1.35 if boons[0] > 0. else 1.) * (.45 if blocking else {two = .55, one = .85, pair = .8}.get(grip, .72) if _swing >= 0. and on else 1.)
+	var pace: float = SPEED * stats.speed * (1.35 if boons[0] > 0. else 1.) * ((.68 if has("arm") else .45) if blocking else {two = .55, one = .85, pair = .8}.get(grip, .72) if _swing >= 0. and on else 1.)
 	var want: Vector3 = Vector3(move.x, 0, move.y).rotated(Vector3.UP, look).limit_length(1.) * pace if able else (Shrine.knees() - position) * Vector3(4, 0, 4) if kneel >= 0. else Vector3.ZERO
 	if on: flung = 0.
 	flung -= dt; var grip := 13. if on else 4.5 if flung <= 0. else .7
 	if not driving(): velocity.x = lerpf(velocity.x, want.x, 1. - exp(-dt * grip)); velocity.z = lerpf(velocity.z, want.z, 1. - exp(-dt * grip))
 	# Dashing: you can't be hurt while it lasts
 	if dash_now and able and _dash_wait <= 0. and not plunging:
-		_dash = .18; _dash_wait = .85; _safe = maxf(_safe, .24); _dash_dir = (want.normalized() if want.length() > .5 else forward()); _bashed.clear(); _swing = -1.; Sfx.play("dash"); _whoosh(_dash_dir); game.did("dash", 0, 0)
+		_dash = .18; _dash_wait = .56 if has("again") else .85; _fresh_dash = .95; _safe = maxf(_safe, .24); _dash_dir = (want.normalized() if want.length() > .5 else forward()); _bashed.clear(); _swing = -1.; Sfx.play("dash"); _whoosh(_dash_dir); game.did("dash", 0, 0)
 		if block_down and not g.is_empty(): _dash = .24; _dash_dir = Vector3(-sin(look), 0, -cos(look))
 	if _dash > 0.:
 		_dash -= dt; velocity = _dash_dir * 17.; yaw = atan2(-_dash_dir.x, -_dash_dir.z)
 		if block_down and not g.is_empty(): blocking = true; _bash(g)
+		elif has("slip"): _slip()
 		if _dash <= 0.: velocity = _dash_dir * SPEED
 	# Up and down
 	if _jump_soon > 0. and able and not plunging and (_coyote > 0. or _air_jumps > 0):
@@ -279,7 +309,7 @@ func _finishing(dt: float) -> void:
 func _finish(kind: String) -> bool:
 	if _fin_wait > 0. or aboard or not game.fighting(): return false
 	var m := near(Finish.FAR[kind]); if m == null: return false
-	streak = mini(9, streak + 1); _again = false; _swing = -1.; _swing_shown = -1.; _dash = 0.; _beat_at = 0.; yaw = look; marks = {what = "time", age = 0., n = streak}; fin = Finish.start(self, kind, m.id); game.did("finish", Finish.ALL.find(kind), m.id | streak << 16); return true
+	streak = mini(9, streak + 1); _again = false; _swing = -1.; _swing_shown = -1.; _dash = 0.; _beat_at = 0.; yaw = look; marks = {what = "time", age = 0., n = streak}; fin = Finish.start(self, kind, m.id); _string_ends(sword().dmg * 1.4); game.did("finish", Finish.ALL.find(kind), m.id | streak << 16); return true
 ## Lifts and the carousel take you along. Their movement is worked out, not felt, so it is the same for everybody.
 func _ride() -> void:
 	var t := Net.now(); var past := t - _rode; if past <= 0. or past > .5: past = get_physics_process_delta_time()   # as long as it has really been, so that nobody slips when the PC stumbles
@@ -328,10 +358,10 @@ func _landed(falling: float) -> void:
 	if falling < -6.: Sfx.play("land", null, clampf(-falling / 24., .3, 1.)); Fx.skirt(game, position, clampi(int(-falling * .6), 5, 14), clampf(-falling * .28, 2., 7.), clampf(-falling * .02, .22, .42))
 	if not plunging: return
 	plunging = false; _safe = maxf(_safe, .15); _stagger = .12
-	var drop := clampf(_plunge_from - position.y, 0., 12.); var s := sword(); var r := 2.5 + drop * .12; var hits := []
+	var drop := clampf(_plunge_from - position.y, 0., 12.); var s := sword(); var r := (2.5 + drop * .12) * (1.45 if has("quake") else 1.); var hits := []
 	for m in game.monsters.values():
 		var d: Vector3 = m.position - position; var flat := Vector2(d.x, d.z).length()
-		if m.alive() and flat < r + m.k.r and absf(d.y) < 2.: hits.append(_blow(m, s.dmg * (.9 + drop * .32) * stats.plunge, (Vector3(d.x, 0, d.z).normalized() * 5. + Vector3.UP * 5.) * (1. + drop * .06), s, .5))
+		if m.alive() and flat < r + m.k.r and absf(d.y) < 2.: hits.append(_blow(m, s.dmg * (.9 + drop * .32) * stats.plunge * (1.35 if has("quake") else 1.), (Vector3(d.x, 0, d.z).normalized() * 5. + Vector3.UP * 5.) * (1. + drop * .06), s, .5))
 	game.strike(hits, "hit_big"); game.did("plunge", int(r * 10.), 0); game.shake(.2 + drop * .05)
 	_move = Moves.air("down"); _since = 0.; _long = .4; _beat_at = .3; _early = false; _landed_one = not hits.is_empty(); _combo_rest = .7; _string = -1   # and that is a beat to go on from too
 func _fell() -> void:
@@ -343,6 +373,9 @@ func _fell() -> void:
 func _blow(m: Monster, dmg: float, push: Vector3, s: Dictionary, stun := 0.) -> Dictionary:
 	var crit: bool = randf() < s.crit or (m.state == Monster.STUN and m.stun_for > .9)
 	if s.leech > 0.: heal(s.leech)
+	if beside("march"): dmg *= 1.125
+	if _wrath > 0.: dmg *= 1.5
+	if has("hang") and not _on_floor: dmg *= 1.33
 	return {id = m.id, dmg = dmg * (2. if crit else 1.) * randf_range(.93, 1.07), push = push, burn = s.burn, slow = s.slow, stun = stun, crit = crit}
 ## How long either side of the beat still counts. With one hand on one sword there's a little more to spare.
 func _room() -> float: return 1.35 if grip == "one" else 1.
@@ -367,7 +400,7 @@ func _begin(timed: bool) -> void:
 	if timed and _riposte <= 0. and _landed_one: streak = mini(9, streak + 1)
 	elif not timed: streak = 0
 	if timed: marks = {what = "time", age = 0., n = streak}
-	_again = false; _early = false; _riposte = 0.; blocking = false; _struck.clear(); _landed_one = false; _timed = timed; _swing = 0.; _since = 0.; yaw = look; _aim = look
+	_again = false; _early = false; _riposte = 0.; blocking = false; _struck.clear(); _landed_one = false; _clapped = false; _timed = timed; _swing = 0.; _since = 0.; yaw = look; _aim = look
 	if airborne:
 		var w := way(); _move = Moves.air(w); _string = -1; _clean = false; _aerials += 1
 		if w == "side": _aim = look - signf(move.x) * 1.35; yaw = _aim
@@ -414,9 +447,11 @@ func _swords(dt: float, able: bool) -> void:
 			if flat > far + m.k.r or absf(high) > _move.tall + m.k.h * .5: continue
 			if arc < 330. and flat > m.k.r + .4 and absf(angle_difference(_aim, atan2(-d.x, -d.z))) > deg_to_rad(arc * .5 + 8.): continue
 			var out := Vector3(d.x, 0, d.z).normalized(); if _move.aim in ["point", "behind", "shove"]: out = Vector3(-sin(_aim), 0, -cos(_aim))
-			_struck[m.id] = true; var h := _blow(m, s.dmg * _move.dmg * power, out * s.push * _move.out + Vector3.UP * float(_move.up), s, _move.stun); h.nerve = _move.nerve * ((1. + .25 * mini(streak, 5)) if _timed else .3) * (1.6 if end else 1.); hits.append(h)
+			_struck[m.id] = true; var h := _blow(m, s.dmg * _move.dmg * power * (1.66 if has("start") and _fresh_dash > 0. else 1.), out * s.push * _move.out + Vector3.UP * float(_move.up), s, _move.stun); h.nerve = _move.nerve * ((1. + .25 * mini(streak, 5)) if _timed else .3) * (1.6 if end else 1.); hits.append(h)
 		if not hits.is_empty():
 			var heavy: bool = _move.dmg > 1.4 or s.dmg > 30.; _landed_one = true; game.strike(hits, "hit_big" if heavy else "hit", (3 if end else 1) if _timed else 0, streak); game.shake((.12 if heavy else .06) + (.05 if _timed else 0.))
+			_fresh_dash = 0.; if end: _string_ends(s.dmg * _move.dmg)
+			if _timed and not _clapped: _clapped = true; _clap()
 			if _move.air and _aerials < 5: velocity.y = maxf(velocity.y, [3.6, 3.2, 2.4, 1.6, .8][_aerials])   # a blow that lands holds you up a moment
 		var ahead := Vector3(-sin(_aim), 0, -cos(_aim)); for shot in game.shots.values(): if not shot.by and position.distance_to(shot.position - Vector3.UP * .7) < far and ahead.dot((shot.position - position).normalized()) > .2: game.cut(shot)
 	if f >= 1.: _swing = -1.; _combo_rest = .45
@@ -430,6 +465,20 @@ func _spike() -> void:
 		if m.position.y < Arena.floor_under(m.position) + .5: continue
 		_spiked[m.id] = true; var h := _blow(m, s.dmg * 1.4 * stats.plunge, Vector3.DOWN * 22., s, .8); h.nerve = 2.; hits.append(h)
 	if not hits.is_empty(): game.strike(hits, "hit_big", 1, streak); game.hud.call_out(Moves.air("down").say, "teal")
+## Every fifth of them.
+func _clap() -> void:
+	if not has("thunder"): return
+	_claps += 1; if _claps < 5: return
+	_claps = 0; Sfx.play("thunder", null, .8); game.shake(.2); Fx.ring(game, position + Vector3.UP * .3, 7., "glow2:2", .3); Fx.sparks(game, position + Vector3.UP * 5., Vector3.DOWN, "glow2:2", 16, 22., .34, 70.); game.did("rings", 70, 1); _round_blow(position, 7., (24. + 3.5 * game.round_number) * stats.all, 3., .5, "zap")
+## Through them, and not round them.
+func _slip() -> void:
+	var hits := []
+	for m in game.monsters.values():
+		var d: Vector3 = m.position - position
+		if not m.alive() or _bashed.has(m.id) or Vector2(d.x, d.z).length() > m.k.r + .9 or absf(d.y) > 1.8: continue
+		_bashed[m.id] = true; hits.append({id = m.id, dmg = (15. + 2. * game.round_number) * stats.all, push = Vector3.UP * 3., burn = 0., slow = .3, stun = .25, crit = false})
+	if hits.is_empty(): return
+	game.strike(hits, "hit"); _dash_wait = 0.; _safe = maxf(_safe, .2)
 func _bash(g: Dictionary) -> void:
 	var hits := []
 	for m in game.monsters.values():
@@ -508,6 +557,8 @@ func hurt(dmg: float, from: Vector3, m: Monster, shot: Shot) -> void:
 	if blocking and forward().dot(-away) > .1:
 		if raised < PARRY + g.window:   # just in time
 			stamina = minf(100., stamina + 20.); _safe = .35; Sfx.play("parry"); game.shake(.12); game.parried(); var at := position + forward() * .7 + Vector3.UP; Fx.burst(game, at, "gold:2", 14, 7., .2); Fx.star(game, at, "glow:2", 1.7); Fx.sparks(game, at, forward() + Vector3.UP * .4, "gold:2", 16, 15., .24, 70.); Studio.it.hurry(); game.did("parry", 0, 0); _riposte = .75; streak = mini(9, streak + 1); marks = {what = "parry", age = 0., n = streak}
+			if has("answer"): _wrath = 3.
+			if has("cheer"): lent(7., false); lend(7.)
 			var hits := []
 			if m: hits.append({id = m.id, dmg = 6. * Items.power(g.level) + g.thorns, push = -away * 6., burn = 0., slow = 0., stun = 1.7, crit = false, nerve = 4.})
 			if g.ring > 0.: for o in game.monsters.values(): if o != m and o.alive() and o.position.distance_to(position) < 4.5: hits.append({id = o.id, dmg = 2., push = (o.position - position).normalized() * 4., burn = 0., slow = 0., stun = .8 * g.ring, crit = false})
@@ -530,12 +581,15 @@ func hurt(dmg: float, from: Vector3, m: Monster, shot: Shot) -> void:
 func _lose(d: float) -> void:
 	get_up()
 	if driving() and mine: game.arena.train.ask("let", 0)   # that is what the handle is for
+	if beside("lee"): d *= .875
+	if hp - d <= 0. and has("still") and not _kept and game.fighting(): _kept = true; hp = 1.; _safe = 2.5; _flash = .12; Sfx.play("rise"); game.told("Still here"); Fx.ring(game, position + Vector3.UP * .1, 3., "teal:2", .5); return
 	hp -= d; _flash = .12; Sfx.play("hurt"); game.ouch(d); game.did("hurt", 0, 0)
 	if hp > 0.: return
 	if stats.revive > 0. and not _revived: _revived = true; hp = top_hp * minf(1., stats.revive); _safe = 2.; Sfx.play("rise"); game.told("The First-Aid Tin got you up again"); Fx.ring(game, position + Vector3.UP * .1, 3., "teal:2", .5); return
 	hp = 0.; down = true; blocking = false; plunging = false; _swing = -1.; Sfx.play("down"); game.went_down(); if game.boss(): game.hud.bark(game.boss().voice(), Tale.FELLED.pick_random() if not game.wood else Tale.CHILLED.pick_random())
-func heal(n: float, show := true) -> void:
+func heal(n: float, show := true, mine_ := true) -> void:
 	if down: return
+	if mine_ and has("lunch"): n *= 1.25; _lent += n * .5; if _lent >= 3.: lend(_lent); _lent = 0.
 	var was := hp; hp = minf(top_hp, hp + n)
 	if show and hp - was >= 1.: game.healed(hp - was); Fx.burst(game, position + Vector3.UP * .6, "teal:2", 5, 2.4, .26, 1., 3)
 func rise(share: float) -> void: down = false; hp = top_hp * share; _safe = 2.; Sfx.play("rise"); Fx.ring(game, position + Vector3.UP * .1, 2.5, "gold:2", .5)
@@ -611,8 +665,12 @@ func act(what: String, a: int, b: int) -> void:
 		"flood": game.arena.deacon.upper.sea_heard(a, b); return
 		"note", "loft": game.arena.deacon.loft.heard(peer, what, a, b); return
 	match what:
+		"lend":
+			var h_: Hero = game.me(); if h_ and game.fighting() and not h_.down and h_.position.distance_to(position) < 10.: h_.lent(a / 10., b > 0)
+		"rings": Fx.ring(game, position + Vector3.UP * .4, a / 10., "glow2:2" if b else "coral:2", .32); Sfx.play("thunder" if b else "bang", position, .6)
 		"swing": swing(a, b); Sfx.play("swing", position, .6); if a >> 8 & 1: Sfx.play("beat", position, .5, Hero.note(a >> 9 & 15))
 		"grip": Sfx.play("grip", position, .7)
+		"bell": game.arena.evening.heard_ring(a > 0)
 		"kneel": kneel = 0. if a else -1.; if a: Sfx.play("kneel", position, .6)
 		"boon": Sfx.play("boon", position, .6); Fx.burst(game, position + Vector3.UP, "gold:2", 10, 5., .2)
 		"dash": Sfx.play("dash", position, .6); _whoosh(velocity.normalized())
@@ -678,7 +736,7 @@ func _process(dt: float) -> void:
 		else:   # drawn back first, then past where it ends, and back to that
 			var m := _shown_move; var go := Stance.swing(f); var hit := sin(clampf((f - .17) / .45, 0., 1.) * PI); P.e = 1. - exp(-dt * 45.); P.r = _on(m.r[0], m.r[1], go); P.turn = lerpf(m.turn[0], m.turn[1], go) * 1.15; P.lean = Vector3(lerpf(m.lean[0], m.lean[1], go) - .12 * hit, 0, P.turn * .12); P.wrist = lerpf(m.wrist[0], m.wrist[1], go); P.head = Vector3(-P.lean.x * .6, -P.turn * .75, 0)
 			P.l = _on(m.l[0], m.l[1], go) if m.l != null else Vector3(-.5, 0, .8); P.arm = lerpf(1., m.long * 1.12, hit); P.arm_l = P.arm if m.blades in ["l", "", "rl"] else 1.; var round_ := smoothstep(.08, .8, f); P.spin = round_ * m.spin * TAU; P.flip = round_ * m.flip * TAU; P.size = Vector3(1. - .07 * hit, 1. - .07 * hit, 1. + .2 * hit) if f > .17 else Vector3(1.05, .93, 1.05); P.tip = 0.
-			if _on_floor and (run < 4.5 or m.step > 4.): P.ll = lerpf(-.25, .95, clampf(go, 0., 1.)) * signf(m.dir + .1); P.lr = -P.ll; P.crouch = maxf(P.crouch, .3 * hit + .15)   # and a foot goes with it
+			if _on_floor: var walks := smoothstep(1., 2.4, stance.going); var foot := lerpf(-.25, .95, clampf(go, 0., 1.)) * signf(m.dir + .1); P.ll = lerpf(foot, P.ll, walks); P.lr = lerpf(-foot, P.lr, walks); P.crouch = maxf(P.crouch, (.3 * hit + .15) * (1. - .7 * walks))   # and a foot goes with it, unless they're both busy walking
 	if _stagger > .3: P.lean = Vector3(.45, 0, sin(_t * 20.) * .2); P.l = Vector3(-.2, 0, 1.4); P.r = Vector3(-.2, 0, -1.4); P.head = Vector3(.3, sin(_t * 13.) * .4, sin(_t * 17.) * .3); P.tip = sin(_t * 9.) * .1
 	if down: P.l = Vector3(0, 0, 1.3); P.r = Vector3(0, 0, -1.3); P.ll = .1; P.lr = -.1; P.lean = Vector3(sin(_t * 1.6) * .03, 0, 0); P.turn = 0.; P.head = Vector3(0, sin(_t * .7) * .3, 0); P.crouch = 0.; P.size = Vector3.ONE; P.tip = 0.; P.flip = 0.; P.spin = 0.
 	if fin and not mine: fin.step(dt)
@@ -697,7 +755,7 @@ static func _near3(v: Vector3, to: Vector3, e: float) -> Vector3: return Vector3
 ## From what the stance says to where everything goes. The feet stay on the ground: however far apart they are, and however low the knees, the hips come down by as much.
 func _apply(P: Dictionary) -> void:
 	var e: float = P.e; var bend: float = 1. - .42 * P.crouch; var hips: Node3D = _n.Hips; var ll := lerpf(_n.LegL.rotation.x, P.ll, e); var lr := lerpf(_n.LegR.rotation.x, P.lr, e); var sit := .5 - .5 * bend * maxf(cos(ll), cos(lr)) if _on_floor and not down and P.flip == 0. else 0.
-	_n.LegL.rotation = Vector3(ll, 0, lerpf(_n.LegL.rotation.z, -P.splay, e)); _n.LegR.rotation = Vector3(lr, 0, lerpf(_n.LegR.rotation.z, P.splay, e)); _bend = lerpf(_bend, bend, e); _n.LegL.scale = Vector3(1. + (1. - _bend) * .3, _bend, 1. + (1. - _bend) * .3); _n.LegR.scale = _n.LegL.scale
+	_n.LegL.rotation = Vector3(ll, 0, lerpf(_n.LegL.rotation.z, -P.splay + P.across, e)); _n.LegR.rotation = Vector3(lr, 0, lerpf(_n.LegR.rotation.z, P.splay - P.across, e)); _bend = lerpf(_bend, bend, e); _n.LegL.scale = Vector3(1. + (1. - _bend) * .3, _bend, 1. + (1. - _bend) * .3); _n.LegR.scale = _n.LegL.scale
 	hips.position = hips.position.lerp(_n.rest + Vector3(P.sway, P.bob + P.lift - sit if not down else -.28, 0), maxf(e, .5)); hips.rotation.x = lerp_angle(hips.rotation.x, 1.45 if down else 0., e); hips.rotation.z = lerpf(hips.rotation.z, P.tilt, e)
 	_n.Torso.rotation = _n.Torso.rotation.lerp(Vector3(P.lean.x, P.turn, P.lean.z), e); _n.Head.rotation = _n.Head.rotation.lerp(P.head, e); _n.ArmL.rotation = _near3(_n.ArmL.rotation, P.l * OUT, e); _n.ArmR.rotation = _near3(_n.ArmR.rotation, P.r * OUT, e); _n.ArmL.scale = Vector3(1, P.arm_l, 1); _n.ArmR.scale = Vector3(1, P.arm, 1)
 	_blade.rotation.x = _near(_blade.rotation.x, P.wrist, e); _blade.position.y = lerpf(_blade.position.y, 0., .5); _blade.scale = Vector3.ONE * P.great; if P.toss > 0.: _blade.global_position = _n.HandR.global_position + _turn_up() * P.toss

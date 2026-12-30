@@ -35,6 +35,7 @@ static func use(s: String) -> void:
 	picture.set_shader_parameter("ink", Color(d.ink)); picture.set_shader_parameter("lampglow", Color(d.kinds.glow[1]))
 	for m in _inked: m.set_shader_parameter("ink", Color(d.ink))
 	Fx.recolour()
+static func stick(on: bool) -> void: picture.set_shader_parameter("stuck", int(on))
 static func inked(m: ShaderMaterial) -> ShaderMaterial: _inked.append(m); m.set_shader_parameter("ink", ink()); return m
 static func colour(k: String, tone := 1) -> Color: return Color(data.schemes[scheme].kinds[k][tone])
 ## The same in every scheme, for what has to be read at a glance: health, stamina, gold.
@@ -56,10 +57,12 @@ static func smear(k: String, in_studio: bool) -> ShaderMaterial:
 	var key := k + str(in_studio)
 	if not _smears.has(key): var m := ShaderMaterial.new(); m.shader = load("res://shaders/smear.gdshader" if in_studio else "res://shaders/smear_world.gdshader"); m.set_shader_parameter("kind", float(ids[k])); _smears[key] = m
 	return _smears[key]
-## 0 for the ordinary picture, 1 and 2 for the two drawings of a great blow, with the lines running to a point on the screen.
-static func impact(n: int, at := Vector2.ZERO) -> void:
-	for m in [picture, sprite]: m.set_shader_parameter("impact", n)
-	if n == 1: picture.set_shader_parameter("hit_at", at); picture.set_shader_parameter("throw_", randf() * 90.); sprite.set_shader_parameter("accent", steady("bad", 0) if scheme == "E" else steady("coral", 1))
+## How much there is of the drawing of a great blow, from 0 to 1. A new one says where on the screen it is, which is where its lines run to.
+static func impact(much: float, at := Vector2.INF) -> void:
+	for m in [picture, sprite]: m.set_shader_parameter("impact", much)
+	if at.is_finite():
+		for m in [picture, sprite]: m.set_shader_parameter("hit_at", at); m.set_shader_parameter("paper", colour("pale", 1))
+		picture.set_shader_parameter("throw_", randf() * 90.); sprite.set_shader_parameter("accent", steady("bad", 0) if scheme == "E" else steady("coral", 1))
 ## Gives every surface of a model its kind. swap changes some of the names on the way.
 static func dress(n: Node, in_studio: bool, swap := {}) -> Node:
 	for m in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):

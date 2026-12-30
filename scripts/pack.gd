@@ -16,6 +16,9 @@ var gold := 12
 var stitches := 0
 var offers: Array = []   # {id, kept} or null once sold
 var reroll := 1
+var skills := {}         # what Mr. Loomis has on file for this one: name -> true (skills.gd)
+var points := 1          # to spend on more
+var picked := []         # which of the things people have lost are found already: "round place"
 
 func _init() -> void:
 	for x in range(2, 6):
@@ -113,6 +116,16 @@ func empty_cells() -> int:
 	for t in things: used += Items.cells(t.id, t.turns).size()
 	return open.size() - used
 
+# Skills -------------------------------------------------------------------------
+
+func can_learn(id: String) -> bool: return points > 0 and not skills.has(id) and Skills.opens(id, skills)
+func learn(id: String) -> bool:
+	if not can_learn(id): return false
+	points -= 1; skills[id] = true; return true
+func forget(id: String) -> bool:
+	if not skills.has(id) or not Skills.loose(id, skills): return false
+	skills.erase(id); points += 1; return true
+
 # What does something for what ---------------------------------------------------------
 
 const DOES := {dmg = "damage", burn = "burn", crit = "crits", block = "block", ring = "ring", power = "power", time = "quicker", tire = "less tiring", every = "sooner"}
@@ -140,12 +153,13 @@ func threads() -> Array:
 	return out
 
 func stats() -> Dictionary:
+	var better := 1.5 if skills.has("hands") else 1.   # food, for whoever knows how to pack it
 	var s := {hp = 100., regen = 0., speed = 1., jump = 1., jumps = 1, plunge = 1., glide = false, pull = 1.6, gold = 0, interest = 0, stitches = 0, revive = 0., all = 1., swords = [], shields = [], timers = []}
 	for t in things:
 		var it: Dictionary = Items.ALL[t.id]
 		var up := Items.power(t.level)
 		var has: Dictionary = it.get("has", {})
-		s.hp += has.get("hp", 0.) * up; s.regen += has.get("regen", 0.) * up
+		var good := better if "food" in it.tags else 1.; s.hp += has.get("hp", 0.) * up * good; s.regen += has.get("regen", 0.) * up * good
 		s.speed += has.get("speed", 0.) * (up if has.get("speed", 0.) > 0. else 1.)
 		s.jump += has.get("jump", 0.) * up; s.plunge += has.get("plunge", 0.) * up
 		s.jumps += has.get("jumps", 0) * t.level
@@ -174,7 +188,21 @@ func stats() -> Dictionary:
 			s[kind + "s"].append(made)
 	for w in s.swords: w.dmg *= s.all
 	if s.swords.is_empty(): s.swords.append({id = "", level = 1, dmg = 4., time = .36, reach = 1.7, arc = 100., push = 3., crit = 0., burn = 0., slow = 0., leech = 0.})
+	s.skill = skills.duplicate()
+	if skills.has("wide"): for w in s.swords: w.reach += .35; w.arc += 30.
+	if skills.has("fuse"): for t in s.timers: t.every *= .75; t.power *= 1.3
+	if skills.has("coat"): s.hp += 30.
+	if skills.has("feet"): s.speed += .1
+	if skills.has("second"): s.jumps += 1
+	if skills.has("hang"): s.jump += .15
+	for g in s.shields: _guarded(g)
 	return s
+
+## What the skills do for whatever is held up between you and a blow, a shield or a blade.
+func _guarded(g: Dictionary) -> void:
+	if skills.has("arm"): g.tire *= .65
+	if skills.has("eye"): g.window += .06
+	if skills.has("bristle"): g.thorns += 14.
 
 # The purse and the shop -----------------------------------------------------------
 
@@ -204,13 +232,14 @@ func sell(t: Dictionary) -> int:
 # Over the wire, and into a new game --------------------------------------------------
 
 ## Everything, for a candle to keep, and back again. What a later version has never heard of is left out.
-func keep() -> Dictionary: return {open = open.keys(), things = things.duplicate(true), bench = bench.duplicate(true), gold = gold, stitches = stitches, offers = offers.duplicate(true), reroll = reroll}
+func keep() -> Dictionary: return {open = open.keys(), things = things.duplicate(true), bench = bench.duplicate(true), gold = gold, stitches = stitches, offers = offers.duplicate(true), reroll = reroll, skills = skills.duplicate(), points = points, picked = picked.duplicate()}
 static func from_kept(d: Dictionary) -> Pack:
 	var p := Pack.new(); var known := func(t: Variant) -> bool: return t is Dictionary and Items.ALL.has(t.get("id", ""))
 	p.open.clear(); for c in d.get("open", []): p.open[Vector2i(c)] = true
 	p.things.clear(); for t in d.get("things", []): if known.call(t): p.place(t, Vector2i(t.x, t.y))
 	var b: Array = d.get("bench", []); for i in BENCH: p.bench[i] = b[i].duplicate() if i < b.size() and known.call(b[i]) else null
-	p.gold = d.get("gold", 12); p.stitches = d.get("stitches", 0); p.reroll = d.get("reroll", 1); p.offers = d.get("offers", []).map(func(o): return o.duplicate() if known.call(o) else null); return p
+	p.gold = d.get("gold", 12); p.stitches = d.get("stitches", 0); p.reroll = d.get("reroll", 1); p.points = d.get("points", 1); p.picked = d.get("picked", []).duplicate(); for k in d.get("skills", {}): if Skills.ALL.has(k): p.skills[k] = true
+	p.offers = d.get("offers", []).map(func(o): return o.duplicate() if known.call(o) else null); return p
 
 func to_wire() -> Array:
 	var out := []

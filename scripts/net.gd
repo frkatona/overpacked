@@ -10,7 +10,7 @@ signal closed(why: String)
 signal lost                  # the host is gone and the game stands still
 signal moved                 # it has a host again: this copy, or one it is connected to
 const LETTERS := "ABCDEFGHJKMNPQRSTVWXYZ23456789"
-const BUCKET := "Overpacked 16"   # only copies with the same bucket see each other, so change it whenever the messages between players change
+const BUCKET := "Overpacked 17"   # only copies with the same bucket see each other, so change it whenever the messages between players change
 const SOCKET := "Overpacked"
 const PORT := 7799
 const SEATS := 4
@@ -76,7 +76,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	if ResourceLoader.exists("res://tools/lab.gd") and args.has("lab"): add_child(load("res://tools/lab.gd").new())
 ## What the scripts keep for everybody has to be gone before the graphics are, or the game crashes as it closes.
-func _exit_tree() -> void: Fx.tidy(); Hero.tidy(); Monster.tidy(); Studio.tidy(); Doors.tidy(); Train.tidy(); Wood.tidy(); Shrine.tidy(); Town.tidy(); Thursday.tidy(); Line.tidy(); Deacon.tidy(); Tube.tidy(); Arena.tidy(); Px.tidy(); Look.tidy()
+func _exit_tree() -> void: Fx.tidy(); Hero.tidy(); Monster.tidy(); Studio.tidy(); Doors.tidy(); Train.tidy(); Wood.tidy(); Shrine.tidy(); Town.tidy(); Thursday.tidy(); Line.tidy(); Deacon.tidy(); Evening.tidy(); Tube.tidy(); Arena.tidy(); Px.tidy(); Look.tidy()
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: quit()
 func quit() -> void:

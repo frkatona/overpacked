@@ -48,7 +48,7 @@ func _words() -> void:
 	while not t.full(): await get_tree().process_frame
 	await get_tree().process_frame; await click(); check("a press meant to fill in, just too late, doesn't lose a line", t.at == 2); await wait(.3); await click(); check("and nothing's stuck", t.at == 3)
 	while t.on: await key(KEY_ENTER); await wait(.1)
-	await wait(.1); check("after the last line comes the packing board", not t.on and g.hud.table.visible and g.phase == g.PACK); await photo("2_board"); g.hud.table._says("ready"); await wait(1.); await photo("3_quip")
+	await wait(.1); check("after the last line comes the evening", not t.on and g.free_to_move() and g.phase == g.PACK); g.hud.counter("pack"); await wait(.1); await photo("2_board"); g.hud.table._says("ready"); await wait(1.); await photo("3_quip")
 	t.play(Tale.ROUNDS[7]); await wait(.4); await key(KEY_ESCAPE); await wait(.1); check("escape leaves a conversation, and only that", not t.on and not g.paused and g.hud.table.visible)
 ## One of everybody, in every mood, for looking at.
 func _faces() -> void:

@@ -382,7 +382,7 @@ func use(h: Hero) -> bool:
 		game.hud.say(says[n % says.size()]); if k == "red" and not h.down: h.heal(h.top_hp * .3); Sfx.play("creak", h.position, .7, 1.3); Sfx.play("heal", null, .8))
 	return true
 func paint(on: CanvasItem, hud: Hud, h: Hero) -> void:
-	if h == null or not game.phase in [game.FIGHT, game.PAY]: return
+	if h == null or not game.phase in [game.PACK, game.FIGHT, game.PAY]: return
 	var k := _doorstep(h)
 	if k != "":
 		var words := "{use} Knock" if k != "flag" else "{use} Flag down the train" if not Train.sets.flag else "{use} Let it go by"; var S: Vector2 = hud.view.size; var q := Vector2(S.x / 2., S.y - 62).round(); var w := Hands.long(words); Px.panel(on, Rect2((q - Vector2(w / 2. + 6, 5)).round(), Vector2(w + 12, 16)), Look.ink(), hud.c("gold", 2)); Hands.line(on, q, words, hud.c("pale", 2), 1)

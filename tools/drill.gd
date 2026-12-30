@@ -54,8 +54,8 @@ func _ready() -> void:
 	await set_up(A, ["porter", "ember"]); m = foe("trunk", A + Vector3(0, 0, -5)); full = m.hp; await secs(3.5); check("a spare sword fights by itself, and burns", m.hp < full - 12., "%.0f damage" % (full - m.hp))
 	# Impact frames
 	var shown := func(): return Look.picture.get_shader_parameter("impact")
-	await secs(1.); g.camera.global_position = A + Vector3(0, 3, 6); g.impact(A, 2); var first: int = shown.call(); await secs(.4); var after: int = shown.call(); g.impact(A, 2); var again: int = shown.call(); check("a great blow shows its two drawings, and not twice in a row", first == 1 and after == 0 and again == 0, "%d, %d, %d" % [first, after, again])
-	await secs(1.); g.flashes = false; g.impact(A, 2); check("and none at all when they are turned off, only the pause", shown.call() == 0 and g.stopped()); g.flashes = true; await secs(1.); check("which ends", not g.stopped())
+	await secs(1.); g.camera.global_position = A + Vector3(0, 3, 6); g.impact(A, 2); var first: float = shown.call(); await secs(.12); var going: float = shown.call(); await secs(.4); var after: float = shown.call(); g.impact(A, 2); var again: float = shown.call(); check("a great blow shows its drawing, which dissolves, and not twice in a row", first == 1. and going > 0. and going < 1. and after == 0. and again == 0., "%.2f, %.2f, %.2f, %.2f" % [first, going, after, again])
+	await secs(1.4); g.flashes = false; g.impact(A, 2); check("and none at all when they are turned off, only the pause", shown.call() == 0 and g.stopped()); g.flashes = true; await secs(1.); check("which ends", not g.stopped())
 	# Getting about
 	await set_up(A); var top := 0.; h.jump_now = true
 	for i in 50: await step(); top = maxf(top, h.position.y)

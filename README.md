@@ -2,13 +2,15 @@
 
 A co-op backpack battler, 3D platformer and small mystery for one to four, in Godot 4.7. You pack a bag, and then you fight rounds of feral lost luggage in a railway yard above the fog, with whatever you packed. Every round turns up a clue. Players connect peer to peer through Epic Online Services. The game, its characters, models, sounds and tunes were all made for it.
 
+`readme.html` has where the game stands, where it's going, a map and the prompts it was made from. `concepts/map/map.py` draws the map from the game's own files.
+
 ## Playing
 
-`Release/Windows/Overpacked.exe`. One player hosts, either open to all, which puts the game on the public list, or by code only. The others pick it from the list under Join, type the five-letter code from the packing table, or ask for any game. Ten rounds, three lives, the Wardrobe in rounds 5 and 10, and on from there if you like.
+`Release/Windows/Overpacked.exe`. One player hosts, either open to all, which puts the game on the public list, or by code only. The others pick it from the list under Join, type the five-letter code from the packing table, or ask for any game. Before every round there is an evening, for as long as you like: see below. Ten rounds, three lives, the Wardrobe in rounds 5 and 10, and on from there if you like.
 
 If the host leaves, crashes or loses the line, somebody else goes on as host: the same round, the same luggage, the same bags and lives. Whoever falls out can go back in from the main menu and gets their old place.
 
-**Packing.** Buy, drag, turn (right click or R). Items work on what they touch: red string shows it. Point at an item, or hold one, and everything it does something for, or that does something for it, gets a frame that says what: a whole one if they touch now, a broken one if they'd have to. Drop an item on its twin to press them into a better one, and on anything else to have them trade places, if both fit. Below the bag are fourteen places to set things aside, not worn but kept. Each round earns stitches to sew on more room. You hold one sword and one shield; the spare swords attack by themselves and each spare shield takes a hit for you.
+**Packing.** At Mrs. Stamps's counter in the yard. How rare a thing is shows in the colour it lies on and the number of stones beside it: one for common, two for fine, three for rare, four for an heirloom, which also glints. Buy, drag, turn (right click or R). Items work on what they touch: red string shows it. Point at an item, or hold one, and everything it does something for, or that does something for it, gets a frame that says what: a whole one if they touch now, a broken one if they'd have to. Drop an item on its twin to press them into a better one, and on anything else to have them trade places, if both fit. Below the bag are fourteen places to set things aside, not worn but kept. Each round earns stitches to sew on more room. You hold one sword and one shield; the spare swords attack by themselves and each spare shield takes a hit for you.
 
 | Keyboard | Controller (Xbox names) | |
 | --- | --- | --- |
@@ -19,7 +21,7 @@ If the host leaves, crashes or loses the line, somebody else goes on as host: th
 | Shift with the shield up | B | Bash, which can send luggage over the edge |
 | Q or the wheel, E | RB, LB | Change sword, change shield |
 | R | Up on the cross | Change grip: sword and shield, one hand, both hands, two swords |
-| F | Y, on the ground | Light a candle, knock, pull a lever, flag down a train, take its handle, let go of it, play a machine |
+| F | Y, on the ground | Go up to somebody, ring the bell, light a candle, knock, pull a lever, flag down a train, take its handle, let go of it, play a machine |
 | V, held | L3, held | Talk |
 | Esc | Menu | Pause |
 
@@ -39,7 +41,33 @@ On the packing board a controller takes and drops with A, turns with X, puts bac
 
 **Voice chat.** Off, held or always on, under Options; held to begin with, so nothing leaves the microphone unless you want it to. The microphone and the loudness are chosen there too. In the pause menu, Players lets you stop hearing somebody, and lets the host show them the door.
 
-**Reading the picture.** A dark spot on the ground is where somebody will land. A red and white line round a piece of luggage means it is about to strike; gold means it is stunned, orange that it burns, pale blue that it is slowed. The valley changes colour with the rounds, and for a blink on a parry. Great blows flash black and white. "Flashing pictures", on the menu and in the pause menu, turns all of that off.
+**Reading the picture.** A dark spot on the ground is where somebody will land. A red and white line round a piece of luggage means it is about to strike; gold means it is stunned, orange that it burns, pale blue that it is slowed. The valley changes colour with the rounds, and for a blink on a parry. Great blows turn to an ink drawing round where they land, and dissolve. "Flashing pictures", on the menu and in the pause menu, turns all of that off.
+
+## The evening
+
+Between two rounds nothing is after anybody. The sun is nearly down, a gramophone plays, and you stand in the yard before the counter and the files, which are a few feet apart. Everything is open: the arcade and its instruments, the train, both streets, the stations of the high line. Falling off or being hit by the 11:40 costs nothing.
+
+- **Mrs. Stamps** buys, sells and lets you pack.
+- **Mr. Loomis** has your file, which is the skill tree.
+- **The bell** beside them says you've seen enough. When everybody has rung, the round begins; "Go out" at the counter does the same. With friends, the first to ring gives the others three minutes, wherever they've got to.
+- **Lost things.** Every evening three things that people have lost lie about, two of them near and one a good way off. They glint and chime. Mr. Loomis says where one is when you walk up to him, and another each time you leave his files. Near ones are worth 4 gold; far ones a skill point or a stitch, by turns. Everybody finds their own. There are twenty-four, each with something said about it, and the shelf under the files remembers which you have found, from one game to the next.
+
+How: `evening.gd` is the place, the two figures (`Folk`), the bell and what lies about (`LOST`, `spot`). `game.phase` is still `PACK`; what used to be the packing table's phase is now walked about in, and `hud.open` says which board one stands at. `tools/make_evening.py` makes the props, `tools/dusk.py` the colours (scheme N) and the end of `make_tunes.py` the tune.
+
+### Your file
+
+A skill point for every round won, one to begin with, and those you find. Four drawers of six; each form wants one it hangs from, and the last of a drawer four others. Until the round begins anything can be taken back for nothing.
+
+| Crowds | Standing firm | Getting about | Good company |
+| --- | --- | --- | --- |
+| Elbow room: longer, wider swings | A thicker coat: +30 health | Light feet: 10% faster | Shared lunch: healing is worth more, and half goes to friends near you |
+| Ring out: a string ended in time hits all round | Firm arm: blocking tires less, walk faster behind it | Off again: dash sooner | Good hands: friends get up twice as fast, food is worth more |
+| Chain reaction: luggage you burst hurts its neighbours | A good eye: more time to parry | Second wind: another jump | Well done: a parry heals everybody near |
+| Heavy landing: larger plunges | Bristles: what bites your guard is hurt | Running start: the first blow after a dash | In step: everybody near hits harder |
+| Short fuses: timers go off sooner and harder | A short answer: hit harder after a parry | Hang time: jump higher, hit harder in the air | In your lee: everybody near is hurt less |
+| All stations: thunder at every fifth blow in time | Still here: once a round you don't go down | Slipstream: dash through luggage | Once more: a string ended in time quickens and heals everybody |
+
+`skills.gd` has the forms and the rules for filling them in, `skill_table.gd` the board, and what each does is in `stats` in `pack.gd` and under its name in `hero.gd`. A friend's skills travel with their kit, so each copy knows who stands near whom. With a bot that parries under half the time, filling in a mixture won 6 whole games in 8, against 2 in 8 without any; each drawer by itself won 2 or 3 in 4. That's few games, and no person has tried it.
 
 ## The shrine
 
@@ -211,14 +239,14 @@ Nothing but a parry interrupts any of them. The second act takes its idea from S
 The game draws 480 by 270 points and enlarges them. The world is drawn in signals, not colours (`shaders/world.gdshader`: how much sun, how much lamp, which kind of thing), and `yard.gdshader` turns them into flat inks, hatching, lines, fog and sky from the palette of the moment. Figures are flat: `studio.gd` keeps their models in a room of their own, turned to the nearest of eight sides, photographs them fifteen times a second, and `sprite.gdshader` shows each picture facing the screen with its line round it. So any sword goes with any shield and nothing has to be drawn by hand.
 
 - **Smears** (`smear.gd`): a blade's path over the last tenth of a second, drawn in the studio with the figure, so that it gets the figure's line. Swords that fly by themselves have one in the yard.
-- **Impact frames** (`impact` in `game.gd`, the end of `yard.gdshader`): a blow on something stunned, a long plunge, anything that takes a third of what it hits, a heavy blow to you, or an act ending. Everything holds for a tenth of a second and the picture becomes two drawings in black and white. Never more than once in three quarters of a second, and not at all with "Flashing pictures" off, on the menu and in the pause menu. Lesser blows only hold for a twentieth.
+- **Impact frames** (`impact` in `game.gd`, the end of `yard.gdshader`): a blow on something stunned, a long plunge, anything that takes a third of what it hits, a heavy blow to you, or an act ending. Everything holds for a tenth of a second, and round the blow the picture becomes a drawing, ink on paper in the round's own colours, thinning out in dots towards the edges; it stands for a twentieth of a second and dissolves in the next 0.15. Never more than once in a second and a quarter, and not at all with "Flashing pictures" off, on the menu and in the pause menu. Lesser blows only hold for a twentieth. Until 0.18.1 it was two drawings in pure black and white over the whole screen, one the other's negative, which was too much; `--pose=impact` with `--write-movie` films three of them, to compare.
 - **Particles** (`fx.gd`): colours are kinds of things, so they follow the palette. A burst has to be put in place before it is set off, or it goes off in the middle of the map.
 - Palettes, small icons and letters are in `look.json`, written by `tools/make_yard.py` from the schemes in `tools/mystery.py`. The yard and `arena.json` come from the same script.
 - `clues.gd` has the mystery and says which round wears which colours.
 
 ### The dots
 
-Shadows and lamplight are drawn in dots that lie on things and not on the screen (`shaders/dots.gdshaderinc`), so they stay where they are when one walks past. The pattern is one of itself at every scale: from twice as near, a new dot has come in between every two and none of the old ones has moved, so they're always about as large in the picture. The idea is Rune Skovbo Johansen's [surface-stable fractal dithering](https://github.com/runevision/Dither3D); the shader is written from the idea and shares no code with his. Each thing says how high its dots are at a point in the roughness buffer, which nothing here uses for light, and `yard.gdshader` makes the picture from that. Travellers and luggage are flat figures one pixel to one, with dots of their own. `--fun=dots` follows 3000 points of a floor while the camera moves.
+Shadows and lamplight are drawn in dots. Since 0.19.0 they lie on the screen again unless "Fixed dots" is on in the options, and are quieter than they first were (`quiet` in `yard.gdshader`: how much of their spread they keep). With "Fixed dots" they lie on things (`shaders/dots.gdshaderinc`), so they stay where they are when one walks past. The pattern is one of itself at every scale: from twice as near, a new dot has come in between every two and none of the old ones has moved, so they're always about as large in the picture. The idea is Rune Skovbo Johansen's [surface-stable fractal dithering](https://github.com/runevision/Dither3D); the shader is written from the idea and shares no code with his. Each thing says how high its dots are at a point in the roughness buffer, which nothing here uses for light, and `yard.gdshader` makes the picture from that. Travellers and luggage are flat figures one pixel to one, with dots of their own. `--fun=dots` follows 3000 points of a floor while the camera moves.
 
 ## The menus
 
@@ -287,6 +315,8 @@ Tests, none of them in the export:
     godot --headless --path . -- --lab --solo --fun=rules --speed=4                   Deacon Possum's and its machines (also stairs, music (real keys), tapes and loft (pictures) for the Choir Loft; upstairs for the Upper Room, ends with --only=plate and so on for each of its games from start to pay, hands for them with real keys, mouse and controller, odds for what simulated players get out of them, stalls and room for pictures; find, keys for all of it with a real keyboard and mouse, balls for the long slope by how hard the push is, pilgrim for pictures of it, roo for the kangaroos from end to end, round with --round=7; views, play, tube and cost need a window)
     godot --headless --path . -- --lab --solo --ride=levers --speed=4                 the levers and the points (also cab for driving, feel for what moves and when, bags; look, strips, tour and speed need a window)
     godot --path . --write-movie C:/x/f.png --fixed-fps 30 -- --lab --solo --steady --reel=fight --dir=C:/x    one scene of the annotated film `concepts/features-0.9.0.mp4` (also menus, without --solo; pack, story with --tale, ways, swing, train, boss)
+    godot --headless --path . -- --lab --solo --evening=skills                        what every skill does, without it and with it (also walk with real keys, spots, about, board and look for pictures)
+    godot --headless --path . -- --lab --solo --feet                                  whether the feet keep up with the ground, whatever the hands do
     godot --headless --path . -- --lab --solo --blades=beat --speed=2                  swinging in time (also grips, air, clasps, ends; look needs a window)
     godot --path . -- --lab --solo --show=ends --only=draw --dir=C:/somewhere         pictures of a finisher, one after another (without --only all seven; also idle, move, foes, menu)
     godot --headless --path . -- --lab --solo --winter=way --speed=3                   the wardrobe and what's behind it (also lion, two, boons; look and near need a window)
@@ -300,7 +330,7 @@ The same for the wardrobe with `--winter=watch` and `--winter=guest`. Several co
 
 The candles with three copies: `--here --crowd=3 --shrine=three` on each, `--host --shelf=a` on the first and `--join=x --shelf=b` and `c` on the others, since each needs a file of its own. The first is lost halfway. Afterwards `--shrine=later` with `--goon` on the host takes the same game up again.
 
-Wednesday with three copies: `--here --crowd=3 --town=crew` on each, `--host --round=4` on the first and `--join=x` on the others. Thursday the same with `--thu=crew` and `--round=7`, and the kangaroos with `--fun=crew` and `--round=7`; `--fun=watch` has one play the long slope while two look on, `--fun=race` has two at the Flood and one looking on, and `--fun=band` has two playing in the Choir Loft and one who comes late. One such group at a time: they all use the same port.
+Wednesday with three copies: `--here --crowd=3 --town=crew` on each, `--host --round=4` on the first and `--join=x` on the others. Thursday the same with `--thu=crew` and `--round=7`, and the kangaroos with `--fun=crew` and `--round=7`; `--fun=watch` has one play the long slope while two look on, and in the evening with `--evening=crew`, or `--evening=lost` with `--vanish=9` on the host, who then goes; `--fun=race` has two at the Flood and one looking on, and `--fun=band` has two playing in the Choir Loft and one who comes late. One such group at a time: they all use the same port.
 
 To lose a host, start several copies with `--lab --here --bot --safe`, the first with `--host --vanish=17` (killed on the spot, or `--vanish=act` between the acts), or `--part=17` (leaves by the menu). `--break=16` breaks a guest's line, `--fall=11 --comeback` drops one out to find the way back alone, `--kick=12 --whom=Eve` shows one out and `--again=1` has them try to come back. The logs say what each copy had before and after.
 

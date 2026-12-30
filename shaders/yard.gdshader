@@ -13,12 +13,11 @@ uniform vec3 ridge[3] : source_color;
 uniform vec3 fog[3] : source_color;
 uniform vec3 ink : source_color;
 uniform vec3 lampglow : source_color;
-uniform int impact = 0;            // 1 black on white, 2 white on black: the two drawings of a great blow
-uniform vec2 hit_at = vec2(240., 135.);
 uniform float throw_ = 0.;         // changes the lines from one blow to the next
 uniform int fog_kind; uniform int ink_kind; uniform int glow_a; uniform int glow_b; uniform int glow_c; uniform int glow_d;
 uniform int soft = 999;             // from this number on, kinds are patches on one and the same thing, and there's no line between them
-uniform int stuck = 1;             // 1: the dots stay on things. 0: on the screen, as they used to. 2 and 3: only the dots of either, for looking at them
+uniform int stuck = 0;             // 0: the dots lie on the screen. 1: they stay on things. 2 and 3: only the dots of either, for looking at them
+uniform float quiet = .72;          // how much of their spread the ones on the screen keep: 1 is as they first were
 uniform float murk = 40.;           // how far off things lose their colour, and are only shapes in the fog
 uniform vec3 moon_at = vec3(.2, .24, -.95);
 void vertex() { POSITION = vec4(VERTEX.xy * 2., 1., 1.); }
@@ -51,23 +50,24 @@ void fragment() {
 		if (z > 9e3) { float up = cos(asin(clamp(look.y, -1., 1.))); vec2 q = vec2(atan(-look.z, look.x) * max(.05, floor(up * 6. + .5) / 6.), asin(clamp(look.y, -1., 1.))); b = dots(q, vec2(px, 0.), vec2(0., px)); }   // the sky's hang in the sky
 		else { float h = texelFetch(normals, p, 0).w; if (h < .99 && h > .005) b = h; }   // whatever has none of its own keeps the screen's
 	}
+	if (stuck == 0) b = .5 + (b - .5) * quiet;
 	if (z > 9e3) c = heavens(look, b, px, TIME);
 	else if (id == fog_kind) { vec3 w = eye + look * ((eye.y + 9.) / max(.004, -look.y)); vec2 q = vec2(w.x, -w.z); float n = sin(q.x * .11 + 1.6 * sin(q.y * .07 + TIME * .2)) + sin(q.y * .16 + 1.4 * sin(q.x * .09 - TIME * .15)) + (b - .5) * .3; c = z > 95. ? fog[0] : n > .55 ? fog[0] : n > -.5 ? fog[1] : fog[2]; }
 	else {
 		int tone = s.r + (b - .5) * .1 < .17 ? 0 : s.r + (b - .5) * .07 < .5 ? 1 : 2; bool warm = s.g + (b - .5) * .4 > .34, shines = id == glow_a || id == glow_b || id == glow_c || id == glow_d; if (warm) tone = min(tone + 1, 2); if (shines) tone = 1;
 		c = z > murk + (b - .5) * 2.5 && !(shines && z < 60.) ? ridge[2 - tone] : ink_of(id, tone); if (warm && !shines && s.g + (b - .5) * .8 > .95) c = mix(c, lampglow, .5);
-		if (tone == 0 && z < min(34., murk) && !shines && (stuck == 1 ? b < .15 : ((p.x + p.y) & 3) == 0)) c = ink;
+		if (tone == 0 && z < min(34., murk) && !shines && (stuck == 1 ? b < .15 : ((p.x + p.y) & 3) == 0)) c = stuck == 1 ? ink : mix(c, ink, quiet);
 		if (z < 26. && id != ink_kind) { ivec2 l = p - ivec2(1, 0), u = p - ivec2(0, 1); vec3 n = texelFetch(normals, p, 0).xyz * 2. - 1.; float zl = far_at(l, ip, size), zu = far_at(u, ip, size); if (abs(z - zl) < 1.2 && abs(z - zu) < 1.2 && (dot(n, texelFetch(normals, l, 0).xyz * 2. - 1.) < .8 || dot(n, texelFetch(normals, u, 0).xyz * 2. - 1.) < .8 || other(id, l) || other(id, u))) c = mix(c, ink, .75); }
 	}
 	float n = gap(p, ip, size);
 	if (edge(p, ip, size)) c = ink;
 	else if (n >= 60. && n < 130. && n < z * .9 - 1.) c = ridge[2];
 	else if (min(n, z) < 20.) for (int i = 0; i < 4; i++) { ivec2 o = p + ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); if (edge(o, ip, size) && gap(o, ip, size) < 20.) { c = ink; break; } }
-	if (impact > 0) {
+	if (drawn(vec2(p), size.y, bayer(p))) {   // ink on paper, with something of the colours left in it
 		bool light = dot(c, vec3(.3, .59, .11)) > .13 + (b - .5) * .05; vec2 d = (vec2(p) - hit_at) / size.y; float far = length(d * vec2(.8, 1.)), a = atan(d.y, d.x) / 6.2831853 + .5;
 		for (int i = 0; i < 2; i++) { float n = i == 0 ? 34. : 61., k = floor(a * n), h1 = hash(k + throw_ + float(i) * 40.), h2 = hash(k * 1.7 + throw_ + 9.); if (h1 > .42 && abs(fract(a * n) - .5) < (far - .2 - h2 * .35) * (.35 + h1 * .7)) light = false; }
 		float burst = .10 + .11 * abs(fract(a * 9. + throw_ * .37) * 2. - 1.) + .03 * hash(floor(a * 18.) + throw_); if (far < burst) light = true; else if (far < burst + .022) light = false;
-		c = (light == (impact == 1)) ? vec3(1.) : ink;
+		c = light ? mix(c, paper, .6) : ink;
 	}
 	if (stuck > 1) c = vec3(b);
 	ALBEDO = c;

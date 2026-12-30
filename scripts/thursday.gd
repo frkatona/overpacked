@@ -88,7 +88,7 @@ func use(h: Hero) -> bool:
 	if _rng.randf() < .5: var o: Dictionary = d.knocks[(i + 3 + _rng.randi() % 4) % d.knocks.size()]; get_tree().create_timer(4.2, false).timeout.connect(func(): Sfx.play("knock", Town.world(Vector2(o.at[0], o.at[1]), o.y + 1.2), .8, .6))   # and somebody over there
 	return true
 func paint(on: CanvasItem, hud: Hud, h: Hero) -> void:
-	if not game.phase in [game.FIGHT, game.PAY] or _at_door(h) < 0: return
+	if not game.phase in [game.PACK, game.FIGHT, game.PAY] or _at_door(h) < 0: return
 	var words := "{use} Knock"; var S: Vector2 = hud.view.size; var q := Vector2(S.x / 2., S.y - 62).round(); var w := Hands.long(words); Px.panel(on, Rect2((q - Vector2(w / 2. + 6, 5)).round(), Vector2(w + 12, 16)), Look.ink(), hud.c("gold", 2)); Hands.line(on, q, words, hud.c("pale", 2), 1)
 ## Something is on its way out.
 func opens(what: String, p: Vector3) -> void:
@@ -111,7 +111,7 @@ func _in_view(p: Vector3, wide := .6) -> bool:
 static func _towards(from: Vector3, to: Vector3) -> float: var w := Town.way(Vector2(0, 1)); return atan2(to.x - from.x, to.z - from.z) - atan2(w.x, w.z)
 func _process(dt: float) -> void:
 	visible = not arena.wood.here; var h: Hero = game.me(); var g := game; var t := Net.now()
-	var inside: bool = visible and h != null and not h.aboard and g.phase in [g.FIGHT, g.PAY] and Town.side_at(h.position) == 2 and not g.hud.packing()
+	var inside: bool = visible and h != null and not h.aboard and g.phase in [g.PACK, g.FIGHT, g.PAY] and Town.side_at(h.position) == 2 and not g.hud.packing()
 	var want := smoothstep(-5., -11., Town.local(h.position).x) if inside else 0.; mood = move_toward(mood, want, dt * (.8 if inside else 2.5)); Look.picture.set_shader_parameter("murk", lerpf(40., 21., smoothstep(0., 1., mood)))
 	if g.phase == g.MENU: _told.clear(); _paid = -1
 	_wink(t)
@@ -120,8 +120,8 @@ func _process(dt: float) -> void:
 	for i in _sills.size(): _sills[i].visible = i == door() and _paid != g.round_number
 	_doors(dt); _half = 1 - _half; for i in _springs.size(): if i % 2 == _half: _springs[i].spring.step(dt * 2., Transform3D(), Arena.wind(_springs[i].at) * .5)
 	if h == null: return
-	if inside and mood > .5 != _tuned and g.phase == g.FIGHT and g.act == 1 and not g.wood: _tuned = mood > .5; g._tune()
-	elif _tuned and mood < .3: _tuned = false; if g.phase == g.FIGHT and not g.wood: g._tune()
+	if inside and mood > .5 != _tuned and g.phase in [g.FIGHT, g.PACK] and g.act == 1 and not g.wood: _tuned = mood > .5; g._tune()
+	elif _tuned and mood < .3: _tuned = false; if g.phase in [g.FIGHT, g.PACK] and not g.wood: g._tune()
 	if mood > .05: Sfx.hum("loop_air", eye, .2 * mood, .5)
 	var p := h.body_at(); _houses(dt, p, inside); _watch(dt, p); _creep(dt, p, inside); _birds(dt, p); _somebody(dt, p, inside); _children(t, p); _garage.visible = p.distance_to(_garage.position) > 4.5 and fmod(t, 5.3) > .22
 	if inside: _bell(dt); _steps(dt, h)

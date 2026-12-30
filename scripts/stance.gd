@@ -15,6 +15,7 @@ var _foot := 1.
 var _bank := 0.             # leaning into a turn
 var _yaw := 0.
 var _speed := 0.
+var going := 0.             # how fast they walk, without the lurch of a blow or a shove
 var _skid := 0.
 var _off := 0.              # setting off
 var _air := 0.
@@ -38,8 +39,8 @@ func _landed() -> void:
 func _arc(f: float, a: float, b: float) -> float: return sin(clampf((f - a) / (b - a), 0., 1.) * PI)   # up and down again between two moments
 
 func pose(dt: float, run: float) -> Dictionary:
-	_t += dt; var t := _t; var w := clampf(run / Hero.SPEED, 0., 1.45); _step += dt * (4.4 + run * 1.12); var q := sin(_step); var c := cos(_step); var floor_: bool = h._on_floor; var foes: bool = h.game.fighting() and h.near(10.) != null; var busy: bool = h._swing_shown >= 0. or h.blocking or h.plunging or h._dash > 0. or h.fin != null or h.down or h._stagger > .3
-	P = {r = Vector3(.25, 0, -.28), l = Vector3(.15, 0, .3), ll = .14, lr = -.14, splay = .08, lean = Vector3.ZERO, turn = 0., wrist = -1.15, bob = 0., sway = 0., tilt = 0., crouch = 0., head = Vector3.ZERO, spin = 0., flip = 0., tip = 0., size = Vector3.ONE, e = 1. - exp(-dt * 18.), arm = 1., arm_l = 1., guard = Vector3(-.1, 1.2, 0), lift = 0., roll = 0., great = 1., toss = 0., bare = false}
+	_t += dt; var t := _t; var w := clampf(run / Hero.SPEED, 0., 1.45); going = lerpf(going, run, 1. - exp(-dt * 7.)); var ahead := h.velocity.normalized().dot(h.forward()) if run > .4 else 1.; _step += dt * (4.4 + run * 1.12) * (-1. if busy_feet() and ahead < -.3 else 1.); var q := sin(_step); var c := cos(_step); var floor_: bool = h._on_floor; var foes: bool = h.game.fighting() and h.near(10.) != null; var busy: bool = h._swing_shown >= 0. or h.blocking or h.plunging or h._dash > 0. or h.fin != null or h.down or h._stagger > .3
+	P = {r = Vector3(.25, 0, -.28), l = Vector3(.15, 0, .3), ll = .14, lr = -.14, splay = .08, lean = Vector3.ZERO, turn = 0., wrist = -1.15, bob = 0., sway = 0., tilt = 0., crouch = 0., head = Vector3.ZERO, spin = 0., flip = 0., tip = 0., size = Vector3.ONE, e = 1. - exp(-dt * 18.), arm = 1., arm_l = 1., guard = Vector3(-.1, 1.2, 0), lift = 0., roll = 0., across = 0., great = 1., toss = 0., bare = false}
 	# What has just changed
 	var turning := angle_difference(_yaw, h.yaw) / maxf(dt, .001); _yaw = h.yaw; _bank = lerpf(_bank, clampf(turning * .085, -.5, .5) * w, 1. - exp(-dt * 9.)); var slower := (_speed - run) / maxf(dt, .001)
 	if floor_ and slower > 24. and _speed > 4.6 and run < 4.4 and not busy: _skid = .3; Fx.skirt(h.game, h.global_position + h.forward() * .4, 5, 2.6, .28); if h.mine: Sfx.play("dash", null, .25, .7)
@@ -50,7 +51,9 @@ func pose(dt: float, run: float) -> Dictionary:
 	_was_up = floor_; _air = 0. if floor_ else _air + dt; _squash = lerpf(_squash, 0., 1. - exp(-dt * (9. if _squash > 0. else 6.)))
 	idle = idle + dt if floor_ and run < .4 and not busy else 0.
 	if floor_ and run > .4 and not busy: _run(w, q, c, run)
-	elif floor_: _stand(dt, t, foes, busy)
+	elif floor_:
+		_stand(dt, t, foes, busy)
+		if run > .4 and busy_feet(): _walk(q, c, run)
 	else: _fly(t)
 	_hands(t, q, w, foes and run < 5.)
 	if h.kneel >= 0. and floor_: _kneel(t)
@@ -64,6 +67,12 @@ func _run(w: float, q: float, c: float, run: float) -> void:
 	if _off > 0.: P.lean.x -= .35; P.size = Vector3(.9, .92, 1.25)
 	if _skid > 0.: _brake()
 	if signf(q) != _foot and run > 4.: _foot = signf(q); Fx.burst(h.game, h.global_position - h.velocity.normalized() * .35, "dust", 3 if run < 8. else 5, 1.9, .24)
+## Whether the hands are at something while the feet are still free to walk.
+func busy_feet() -> bool: return h._on_floor and h._dash <= 0. and not h.plunging and h.fin == null and not h.down and (h.blocking or h._swing_shown >= 0. or h._stagger > .3)
+## Only the feet, for whoever holds up a shield or swings on the way. They step the way one is going, ahead, back or aside, and as far as the ground goes by: the legs are half a metre long.
+func _walk(q: float, c: float, run: float) -> void:
+	var far := clampf(run / (.5 * (4.4 + run * 1.12)), 0., 1.2); var way := h.velocity.normalized(); var on := absf(way.dot(h.forward())); var side := way.dot(h.forward().cross(Vector3.UP)); if on < .3: on = 0.
+	P.ll = q * far * on; P.lr = -P.ll; P.across = q * far * .9 * side * (1. - on * .5); P.bob = absf(c) * .07 * far - .02; P.tilt = q * .06 * far
 func _brake() -> void: P.lean = Vector3(.42, 0, 0); P.ll = 1.05; P.lr = .55; P.crouch = .35; P.r = Vector3(.9, 0, -1.3); P.l = Vector3(1.1, 0, 1.25); P.head = Vector3(-.35, 0, 0); P.bob = -.04; P.tip = 0.; P.turn = .25
 func _stand(dt: float, t: float, foes: bool, busy: bool) -> void:
 	var tired := h.hp < h.top_hp * .3 and not h.down; var cold: bool = h.game.wood; var breath := sin(t * (2.1 if not tired else 6.4)); var shift := sin(t * 1.05); var big := .045 if not tired else .075

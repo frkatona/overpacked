@@ -28,7 +28,7 @@ func _ready() -> void:
 		if f.get_extension() == "wav": _all[f.get_basename()] = load("res://audio/" + f)
 	for i in 12: var p := AudioStreamPlayer.new(); add_child(p); _flat.append(p)
 	for i in 28: var p := AudioStreamPlayer3D.new(); p.unit_size = 9.; p.max_distance = 70.; p.attenuation_filter_cutoff_hz = 20500; add_child(p); _placed.append(p)
-	for n in ["tune_pack", "tune_fight", "tune_fitting", "tune_coat", "tune_menu", "tune_wood", "tune_town", "tune_thursday", "tune_jubilee", "tune_roo", "tune_upper"]:
+	for n in ["tune_pack", "tune_fight", "tune_fitting", "tune_coat", "tune_menu", "tune_wood", "tune_town", "tune_thursday", "tune_jubilee", "tune_roo", "tune_upper", "tune_evening"]:
 		var s: AudioStreamWAV = _all[n]; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
 		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -80; add_child(p); _tunes[n] = p
 func play(what: String, at: Variant = null, volume := 1., pitch := 1., in_tune := false) -> void:

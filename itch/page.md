@@ -4,8 +4,8 @@
 - **Address:** akatona.itch.io/overpacked
 - **Short description:** Pack a bag, then fight feral lost luggage with whatever is in it. For one to four.
 - **Kind:** Games, downloadable. **Status:** In development. **Price:** No payments
-- **Visibility:** Restricted
-- **Upload:** `Release/Windows`, channel `windows`, version 0.17.0 (since 2026-12-25)
+- **Visibility:** switched by the owner (public on 2026-12-28, behind a password on 2026-12-29)
+- **Upload:** `Release/Windows`, channel `windows`, version 0.19.0 (since 2026-12-29)
 - **Genre:** Action. **AI disclosure:** yes: graphics, sound, text and code
 
 ## Description

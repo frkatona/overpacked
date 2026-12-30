@@ -72,6 +72,7 @@ func near(h: Hero) -> bool:
 	var l := Arena.hill_local(h.position); return l.x > 21.2 and l.x < 22.8 and absf(l.y) < 1.15 and h.position.y > 1. and h.position.y < 2.6
 func why_not() -> String: return "It is burning. It keeps round %d" % game.candle.round if game.candle.get("round", 0) == game.round_number and game.candle.get("act", 1) == game.act else "The candles are all burnt down" if game.candles <= 0 else ""
 func use(h: Hero) -> bool:
+	if near(h) and game.phase == game.PACK: game.hud.say("He's listening. The candles are for when there's trouble"); return true
 	if not near(h) or game.phase != game.FIGHT: return false
 	if h.kneel >= 0.: return true
 	var no: String = why_not(); if no != "": game.hud.say(no); Sfx.play("nope", knees(), .7); return true
