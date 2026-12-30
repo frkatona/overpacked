@@ -6,7 +6,7 @@ static var _fat: Texture2D
 static var _at := {}
 static var _font: FontFile
 static func _make() -> void:
-	var f: Dictionary = Look.data.font; var keys := f.keys(); var a := Image.create(keys.size() * 9, 9, false, Image.FORMAT_RGBA8); var b := a.duplicate()
+	var f: Dictionary = Look.data.font; f["♭"] = ["10000", "10000", "11100", "10010", "11100"]; f["°"] = ["01100", "10010", "01100", "00000", "00000"]; var keys := f.keys(); var a := Image.create(keys.size() * 9, 9, false, Image.FORMAT_RGBA8); var b := a.duplicate()
 	for i in keys.size():
 		_at[keys[i]] = i
 		for y in 5: for x in 5: if f[keys[i]][y][x] == "1":

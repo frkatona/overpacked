@@ -70,7 +70,7 @@ point(aa, 'Deacon\nPossum’s', (-81, 52), (-80, 18)); say(aa, 58, -140, 'High l
 # (b) the yard
 yard(ab); f = hill(ab, zorder=4); track(ab)
 R = A['ring']; ab.add_patch(Circle((0, 0), R['outer'], fc='#d2d2d2', ec='#333333', lw=.6, zorder=4)); ab.add_patch(Circle((0, 0), R['inner'], fc='#ececec', ec='#333333', lw=.6, zorder=4)); ab.add_patch(Circle((0, 0), A['tower']['r'], fc='#8c8c8c', ec='#333333', lw=.6, zorder=5))
-NAMES = dict(A='Cases', B='Signal\nbox', C='Water tank', D='Car', E='Crates', F='Shelter', G='Stacked cars', H='Cases')
+NAMES = dict(A='Cases', B='Signal\nbox', C='Water tank', D='Car', E='Crates', F='Skills\n(shelter)', G='Items\n(cars)', H='Cases')
 for q in A['plats']:
     a = math.radians(q['yaw']); c, s = math.cos(a), math.sin(a); pts = [loc(q['x'] + i * q['hx'] * c + j * q['hz'] * s, q['z'] - i * q['hx'] * s + j * q['hz'] * c) for i, j in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
     ab.add_patch(Polygon(pts, fc='#a8a8a8', ec='#333333', lw=.6, zorder=5)); v, w = loc(q['x'], q['z']); say(ab, v, w + {'C': -4.4, 'G': 4.6}.get(q['name'], 0), NAMES[q['name']], size=8)
@@ -78,7 +78,7 @@ for q in A['pads']: ab.add_patch(Circle(loc(q['x'], q['z']), q['r'], fc=SKY, ec=
 u = A['under']; rect(ab, (u['s0'], u['s1'], -u['sw'], u['sw']), fc=GREEN, alpha=.28, ec=GREEN, lw=.9, ls=(0, (3, 2)), zorder=6); rect(ab, (u['hole'], u['e1'], -u['ew'], u['ew']), fc='#666666', ec='#333333', lw=.6, zorder=6)
 r = L['zones'][1]['rects'][0]; rect(ab, r, fc=GREEN, alpha=.75, ec='#333333', lw=.6, zorder=9); trunks(ab, 'abc'); cu, cw = pol(311, 17.1); ab.plot(cu, cw, 'D', ms=6, mfc=ORANGE, mec=BLACK, mew=.8, zorder=14); ku, kw = f(A['hill']['kneel'][0], 0); ab.plot(ku, kw, '*', ms=11, mfc=ORANGE, mec=BLACK, mew=.8, zorder=14)
 frame(ab, -24.5, 30.5, -22.5, 24.5); panel(ab, '(b)')
-eu, ew = loc(-10.4, 10.4); ab.plot(eu, ew, 'D', ms=7, mfc=ORANGE, mec=BLACK, mew=.9, zorder=15); point(ab, 'Counter and files\n(evenings)', (eu, ew), (-18.4, 17.8), size=8); point(ab, 'Shrine', (ku, kw), (24, -20.3)); point(ab, 'Small\nwardrobe', (cu, cw), (22.5, 9.4)); point(ab, 'Escalator', (u['e1'], .2), (24.8, 1.6)); say(ab, 5.1, 4.6, 'Tuesday\n(below)', size=8, bold=True); say(ab, 5.1, -3.4, 'Sunday (above)', size=8, bold=True); say(ab, 25.5, 21.6, 'to\nWednesday', size=8); bar(ab, -23, 23.4, 10)
+[ab.plot(*pol(a_, r_), 'D', ms=7, mfc=ORANGE, mec=BLACK, mew=.9, zorder=15) for a_, r_ in ((225, 13.6), (229, 26.6))]; point(ab, 'Practice\ndummy', pol(225, 13.6), (-18.6, 15.2), size=8); point(ab, 'Generator', pol(229, 26.6), (-10.4, 22.6), size=8); point(ab, 'Shrine', (ku, kw), (24, -20.3)); point(ab, 'Small\nwardrobe', (cu, cw), (22.5, 9.4)); point(ab, 'Escalator', (u['e1'], .2), (24.8, 1.6)); say(ab, 5.1, 4.6, 'Tuesday\n(below)', size=8, bold=True); say(ab, 5.1, -3.4, 'Sunday (above)', size=8, bold=True); say(ab, 25.5, 21.6, 'to\nWednesday', size=8); bar(ab, -23, -18.6, 10)
 
 # (c) Wednesday and Thursday
 ground(ac, T); ground(ac, H); yard(ac)

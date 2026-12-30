@@ -10,7 +10,7 @@ signal closed(why: String)
 signal lost                  # the host is gone and the game stands still
 signal moved                 # it has a host again: this copy, or one it is connected to
 const LETTERS := "ABCDEFGHJKMNPQRSTVWXYZ23456789"
-const BUCKET := "Overpacked 17"   # only copies with the same bucket see each other, so change it whenever the messages between players change
+const BUCKET := "Overpacked 18"   # only copies with the same bucket see each other, so change it whenever the messages between players change
 const SOCKET := "Overpacked"
 const PORT := 7799
 const SEATS := 4

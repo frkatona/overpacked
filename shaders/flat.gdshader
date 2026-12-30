@@ -1,5 +1,5 @@
 shader_type spatial;
-// Things that fly off for a moment, always turned to the screen: a square, a round puff, a star, a cross, a ticket or a sock, each with its line.
+// Things that fly off for a moment, always turned to the screen: a square, a round puff, a star, a cross, a ticket, a sock or a leaf, each with its line.
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_never;
 uniform vec3 ink : source_color;
 uniform int form = 0;
@@ -10,5 +10,6 @@ void fragment() {
 	bool line = false;
 	if (form == 4) { d = max(abs(p.x), abs(p.y) * 1.7); if (length(p - vec2(sign(p.x), 0.)) < .26) discard; line = abs(p.x - .35) < .07; }
 	if (form == 5) { d = min(max(abs(p.x + .25) / .34, abs(p.y + .2) / .8), max(abs(p.x - .1) / .72, abs(p.y - .62) / .36)); line = abs(p.y + .55) < .08 && p.x < .1; }
+	if (form == 6) { float y = p.y * .5 + .5; d = abs(p.x) / max(.05, .62 * sin(3.14159 * pow(clamp(y, 0., 1.), .75))); line = abs(p.x) < .07; }
 	if (d > 1.) discard; ALBEDO = d > 1. - e || line ? ink : COLOR.rgb; ALPHA = 1.;
 }

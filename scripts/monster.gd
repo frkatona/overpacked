@@ -29,6 +29,7 @@ const KINDS := {
 	"coat": {r = .5, h = 2.2, hp = 950., speed = 5.0, mass = 9., reach = 2.9, dmg = 15., wind = .6, hit = .25, rest = .8, worth = 25, cost = 0., nerve = 19.0},
 	"lion": {r = 1.15, h = 3.0, hp = 560., speed = 4.4, mass = 40., reach = 5., dmg = 12., wind = .8, hit = .3, rest = 1.35, worth = 10, cost = 0., nerve = 27., long = 1.2},
 	"heads": {r = .5, h = 1.35, hp = 210., speed = 4.6, mass = 4., reach = 2.4, dmg = 8., wind = .6, hit = .25, rest = .7, worth = 6, cost = 0., nerve = 11.},
+	"dummy": {r = .5, h = 1.95, hp = 1e6, speed = 0., mass = 90., reach = 3., dmg = 13., wind = .95, hit = .3, rest = 1., worth = 0, cost = 0., nerve = 12.},
 	"tails": {r = .5, h = 1.35, hp = 230., speed = 6.6, mass = 4., reach = 2.4, dmg = 8., wind = .45, hit = .25, rest = .75, worth = 6, cost = 0., nerve = 11.}}
 
 var id := 0

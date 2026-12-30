@@ -36,6 +36,7 @@ static func use(s: String) -> void:
 	for m in _inked: m.set_shader_parameter("ink", Color(d.ink))
 	Fx.recolour()
 static func stick(on: bool) -> void: picture.set_shader_parameter("stuck", int(on))
+static func dither(much: float) -> void: picture.set_shader_parameter("quiet", much * 1.03)
 static func inked(m: ShaderMaterial) -> ShaderMaterial: _inked.append(m); m.set_shader_parameter("ink", ink()); return m
 static func colour(k: String, tone := 1) -> Color: return Color(data.schemes[scheme].kinds[k][tone])
 ## The same in every scheme, for what has to be read at a glance: health, stamina, gold.

@@ -243,10 +243,13 @@ class Instrument extends Stall:
 		if k >= 0: Sfx.play("amen", null, .5, 1. + .12 * k)
 	func lane(_pitch: float, _S: Vector2) -> float: return -1.      # where on the screen that's played, across
 	func floor_(S: Vector2) -> float: return S.y - 66.
-	func below() -> String: return ""
+	## What the keys do, for the row of pictures along the bottom.
+	func hints() -> Array: return []
+	const LAST := [[["Enter"], "sheet"], [["Esc"], "exit"]]
+	const LAST_PAD := [[["{go}"], "sheet"], [["{pause}"], "exit"]]
 	func title() -> String: return ""
 	func paint(on: CanvasItem, hud: Hud) -> void:
-		var S: Vector2 = hud.view.size; _head(on, hud, title(), "%s  %d" % [loft.key_name(), int(loft.bpm())], below()); var y0 := floor_(S); draw_keys(on, hud, S)
+		var S: Vector2 = hud.view.size; _head(on, hud, title(), "%s  %d" % [loft.key_name(), int(loft.bpm())], ""); var y0 := floor_(S); draw_keys(on, hud, S); Icons.row(on, Vector2(S.x / 2., S.y - 17), hints(), hud.c("pale", 2))
 		var b := loft.beat(); for i in 4: on.draw_rect(Rect2(S.x / 2. - 11 + i * 6, 54, 4, 3), hud.c("gold", 2) if i == posmod(floori(b), 4) else hud.c("plum2", 1))
 		if not loft.taking.is_empty(): var left_ := loft.taking.start - b as float; Px.write(on, Vector2(S.x / 2., 62), "The angel writes in %d" % ceili(left_) if left_ > 0. else "The angel is writing  %d" % ceili(left_ + Loft.TAPE), hud.c("bad", 2 if left_ > 0. or fmod(b, 1.) < .5 else 1), 1, 1, Look.ink())
 		if lesson >= 0.:
@@ -311,7 +314,7 @@ class Hens extends Instrument:
 	func tune() -> Array: return Loft.JOYFUL
 	func sheet_opens() -> void: oct = 1
 	func title() -> String: return "Henarmonium  %s" % Loft.name_of(base())
-	func below() -> String: return "Letters sing  Space holds  Z X octave  Enter hymn sheet  Esc leaves" if not Hands.pad else "{cross} and buttons sing  LB RB octave  LT holds  View hymn sheet"
+	func hints() -> Array: return [[["A", "W", "S"], "note"], [["Space"], "pedal"], [["Z", "X"], "octave"]] + LAST if not Hands.pad else [[["{cross}", "{yes}"], "note"], [["{shield}"], "pedal"], [["{guard}", "{sword}"], "octave"]] + LAST_PAD
 	func eye() -> Transform3D: return _look(at(d.point.x * .15, -.75, 2.5), at(d.point.x * .1, 2.3, 1.5))
 	func wide() -> float: return 60.
 	func lane(p: float, S: Vector2) -> float: var i := roundi(p) - base(); var w := i / 12 * 7 + [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][posmod(i, 12)] as int; return S.x / 2. + (w - 7.5) * 14. + (14. if posmod(i, 12) in BLACK else 7.)
@@ -327,21 +330,26 @@ class Hens extends Instrument:
 
 ## No keys and no frets: where the glove is is what it sings. The right button lends it some.
 class Tail extends Instrument:
+	const WAYS := [.2, .3, .45, .65, 1., 1.4, 2., 2.8]; var reach := 4; var turned := 9.   # how far the glove goes for as much of the mouse: the wheel changes it, here and nowhere else
 	var frets := false; var now_ := 60.; var loud_ := 0.; var _told := 0.; var glove := Vector2(0, 1.3)
 	func made() -> void: for n in ["Jaw_", "Glove"]: part(n)
 	func pitch() -> float:
 		var p := 66. + d.point.x * 18.; if not frets: return p
 		var best := p; var far := 99.; for n in range(46, 87): if loft.in_scale(n) and absf(n - p) < far: far = absf(n - p); best = n
 		return best
+	func begin() -> void: super(); var f := ConfigFile.new(); f.load(Net.cfg); reach = clampi(int(f.get_value("me", "tail", 4)), 0, WAYS.size() - 1); d.slow = WAYS[reach]; turned = 9.
+	func ends() -> void: super(); d.slow = 1.
 	func press(e: InputEvent, on: bool, _pad: int) -> void:
-		if moused(e) or e is InputEventKey and e.physical_keycode == KEY_SPACE or e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A, Hands.RT]:
+		if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if on: reach = clampi(reach + (1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1), 0, WAYS.size() - 1); d.slow = WAYS[reach]; turned = 0.; d.game.hud._set_kept("tail", reach); Sfx.play("tick", null, .5, 1. + reach * .08)
+		elif moused(e) or e is InputEventKey and e.physical_keycode == KEY_SPACE or e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A, Hands.RT]:
 			if on: down("t", Loft.TAIL, pitch(), _loud())
 			elif held_.has("t"): held_.erase("t"); loft.play(Loft.TAIL, false, now_)
 		elif on and (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT or e is InputEventKey and e.physical_keycode == KEY_F or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X): frets = not frets; Sfx.play("toggle", null, .5)
 	func _loud() -> float: return clampf(.62 - d.point.y * .38, .2, 1.)
 	func play(dt: float) -> void:
 		var p := pitch(); if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D): d.point.x = clampf(d.point.x + d.move.x * dt * .8, -1., 1.)
-		_told += dt; if held_.has("t") and (_told > .06 or absf(p - now_) > .4 and _told > .03): _told = 0.; loft.play(Loft.TAIL, true, p, _loud())
+		turned += dt; _told += dt; if held_.has("t") and (_told > .06 or absf(p - now_) > .4 and _told > .03): _told = 0.; loft.play(Loft.TAIL, true, p, _loud())
 		now_ = p
 		if lesson < 0.: return
 		var b := loft.beat() - lesson
@@ -354,7 +362,7 @@ class Tail extends Instrument:
 		put(_parts.Glove, v(glove.x, 1.7, glove.y), Basis(Vector3.BACK, .12 * sin(Net.now() * 9.) * loud_)); put(_parts.Jaw_, v(0, 1.95, 1.84 - .2 * loud_), Basis(Vector3.RIGHT, .4 * loud_))
 	func tune() -> Array: return [[0, 60, 2], [2, 64, 2], [4, 67, 2], [6, 65, 1], [7, 64, 1], [8, 62, 2], [10, 65, 2], [12, 64, 1], [13, 62, 1], [14, 60, 2]]
 	func title() -> String: var p := pitch(); var c := roundi((p - roundf(p)) * 100.); return "%s %s" % [Loft.name_of(p), "" if absi(c) < 4 else "%+d" % c]
-	func below() -> String: return "Hold to sing  Up louder  Right button %s  Enter hymn sheet  Esc leaves" % ("no frets" if frets else "frets") if not Hands.pad else "LS where and how loud  A sings  X frets  View hymn sheet"
+	func hints() -> Array: return [[["mouse1"], "note"], [["updown"], "loud"], [["mouse2"], "smooth" if frets else "frets"], [["wheel"], "speed"]] + LAST if not Hands.pad else [[["{yes}"], "note"], [["{move}"], "loud"], [["{turn}"], "smooth" if frets else "frets"]] + LAST_PAD
 	func eye() -> Transform3D: return _look(at(0, -.6, 2.1), at(0, 2.2, 1.95))
 	func wide() -> float: return 62.
 	func lane(p: float, S: Vector2) -> float: return S.x / 2. + (p - 66.) / 18. * 200.
@@ -363,10 +371,11 @@ class Tail extends Instrument:
 		var y := S.y - 46.; on.draw_rect(Rect2(S.x / 2. - 206, y, 412, 14), Look.ink())
 		for n in range(48, 85): var x := lane(n, S); var c := posmod(n - loft.root, 12) == 0; on.draw_rect(Rect2(x - (1 if c else 0), y + (2 if loft.in_scale(n) else 7), 2 if c else 1, 10 if loft.in_scale(n) else 4), hud.c("gold" if c else "pale", 2 if c else 1)); if c: Px.write(on, Vector2(x + 4, y + 7), Loft.NOTES[posmod(n, 12)], hud.c("gold", 2), 1)
 		var x := lane(pitch(), S); on.draw_colored_polygon(PackedVector2Array([Vector2(x - 4, y - 6), Vector2(x + 4, y - 6), Vector2(x, y + 2)]), hud.c("bad" if held_.has("t") else "pale", 2)); on.draw_rect(Rect2(x, y, 1, 14), hud.c("bad", 2))
+		if turned < 1.6: Icons.draw(on, Vector2(S.x / 2. - 42, y - 20), "speed", hud.c("gold", 2)); for i in WAYS.size(): on.draw_rect(Rect2(S.x / 2. - 28 + i * 9, y - 12 - i, 7, 2 + i), hud.c("gold" if i <= reach else "plum2", 2 if i <= reach else 1))
 
 class Drums extends Instrument:
 	const KEYS := [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K]
-	const CALLED := ["Trunk", "Hatbox", "Lid", "Cage", "Case", "Purse", "Tray", "Cow"]
+	const ICONS := ["trunk", "hatbox", "lid", "cage", "case", "purse", "tray", "cow"]
 	var hit_ := []
 	func made() -> void: for i in 8: part("Bag_%d" % i); hit_.append(9.)
 	func strike(i: int, vel := .85) -> void: loft.play(Loft.DRUMS, true, i, vel); _judge(i)
@@ -386,42 +395,72 @@ class Drums extends Instrument:
 		var out := []; for bar_ in 4: out.append_array([[0, 0], [.5, 2], [1, 1], [1.5, 2], [2, 0], [2.5, 0 if bar_ % 2 else 2], [3, 1], [3.5, 2 if bar_ < 3 else 6]].map(func(q): return [q[0] + bar_ * 4, q[1], .3]))
 		return out
 	func title() -> String: return "Baggage Claim"
-	func below() -> String: return "A to K or mouse strikes  Shift softly  Enter hymn sheet  Esc leaves" if not Hands.pad else "{cross} and buttons strike  View hymn sheet"
+	func hints() -> Array: return [[["mouse1"], "drum"], [["Shift"], "quiet"]] + LAST if not Hands.pad else [[["{cross}", "{yes}"], "drum"]] + LAST_PAD
 	func eye() -> Transform3D: return _look(at(d.point.x * .12, -.55, 2.25), at(d.point.x * .1, 1.7, 1.1))
 	func wide() -> float: return 60.
 	func lane(p: float, S: Vector2) -> float: return S.x / 2. + (p - 3.5) * 38.
 	func floor_(S: Vector2) -> float: return S.y - 50.
 	func draw_keys(on: CanvasItem, hud: Hud, S: Vector2) -> void:
-		for i in 8: var x := lane(i, S); var r := Rect2(x - 17, S.y - 48, 34, 17); Px.panel(on, r, hud.c("gold", 1) if hit_[i] < .12 else Look.ink(), hud.c("gold" if hit_[i] < .12 else "plum2", 2)); Px.write(on, Vector2(x, S.y - 45), "ASDFGHJK"[i], hud.c("gold", 2) if hit_[i] >= .12 else Look.ink(), 1, 1); Px.write(on, Vector2(x, S.y - 38), CALLED[i], hud.c("pale", 2) if hit_[i] >= .12 else Look.ink(), 1, 1)
+		for i in 8: var x := lane(i, S); var r := Rect2(x - 17, S.y - 48, 34, 17); Px.panel(on, r, hud.c("gold", 1) if hit_[i] < .12 else Look.ink(), hud.c("gold" if hit_[i] < .12 else "plum2", 2)); Px.write(on, Vector2(x - 8, S.y - 42), "ASDFGHJK"[i], hud.c("gold", 2) if hit_[i] >= .12 else Look.ink(), 1, 1); Icons.draw(on, Vector2(x + 1, S.y - 44), ICONS[i], hud.c("pale", 2) if hit_[i] >= .12 else Look.ink())
 		if d.by_mouse: cross(on, at(_point().x, 1.2, _point().y), hud.c("gold", 2), 3.)
 
-## Twelve strings, which are always the notes of one chord. The numbers say which; drawing the hand across is what sounds them.
+## Twelve strings, which are always the notes of one chord. The numbers, or the row of A, say which of the scale's own seven; the row above them, on Q, has seven borrowed from the scale's other moods: the minor
+## ones for a major scale, and the other way round. Shift, Alt and Ctrl, held as one is chosen or while its key is down, put something on top. Drawing the hand across is what sounds them.
 class Lines extends Instrument:
 	const N := 12
-	var chord := 0; var sevenths := false; var strings := []; var shake_ := []; var was := 0.; var touching_ := false; var roll := []; var cloth := []
+	const HOME := [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J]
+	const ABOVE := [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_U]
+	const FLATS := ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
+	## Where each borrowed one stands over the key, what kind it is, and its seventh.
+	const BORROWED := {major = [[0, "m", 10], [1, "", 11], [3, "", 11], [5, "m", 10], [7, "m", 10], [8, "", 11], [10, "", 10]], minor = [[0, "", 11], [1, "", 11], [4, "m", 10], [5, "", 10], [7, "", 10], [9, "m", 10], [11, "°", 9]]}
+	## By what is held, Shift 1, Alt 2, Ctrl 4: what it's called, and what is put on, in half notes over the first. 7 stands for the seventh that belongs there, -7 for the other one, 11 for the eleventh that suits.
+	const TOPS := [["", []], ["7", [7]], ["9", [7, 14]], ["7♭9", [7, 13]], ["6", [9]], ["7*", [-7]], ["11", [7, 14, 11]], ["13", [7, 14, 21]]]
+	var chord := 0; var top := 0; var key_ := -1; var strings := []; var shake_ := []; var was := 0.; var touching_ := false; var roll := []; var cloth := []
 	func made() -> void:
 		for i in N: strings.append(shape(Stall.box(Vector3.ONE), "pale")); shake_.append(9.)
 		for i in 9: cloth.append(part("Cloth_%d" % (i % 3), "c%d" % i)); part("Peg", "g%d" % i)
 		for n in ["Cloth_0", "Cloth_1", "Cloth_2", "Peg"]: up.model.find_child(n, true, false).visible = false
 	static func x_(i: int) -> float: return (i - 5.5) * .2
-	## Thirds on top of one another, from the room's scale, or from the whole one that a five- or six-note scale was cut out of.
-	func notes() -> Array:
-		var s: Array = Loft.SCALES[loft.scale_][1]; if s.size() < 7: s = Loft.SCALES[0 if 4 in s else 1][1]
-		var tones := []; for k in (4 if sevenths else 3): var n := chord + k * 2; tones.append(int(s[n % 7]) + 12 * (n / 7))
-		var out := []; for i in N: out.append(36 + loft.root + tones[i % tones.size()] + 12 * (i / tones.size()))
+	## The room's scale, or the whole one that a five- or six-note scale was cut out of.
+	func _scale() -> Array: var s: Array = Loft.SCALES[loft.scale_][1]; return s if s.size() == 7 else Loft.SCALES[0 if 4 in s else 1][1]
+	## What a chord stands on over the key, its third and fifth, its seventh, and what kind that makes it. 0 to 6 are the scale's own, thirds on top of one another; 7 to 13 the borrowed ones above them.
+	func kind(c: int) -> Dictionary:
+		var s := _scale()
+		if c < 7:
+			var up_by := [2, 4, 6].map(func(k): return int(s[(c + k) % 7]) + 12 * ((c + k) / 7) - int(s[c]))
+			return {on = int(s[c]), third = up_by[0], fifth = up_by[1], seventh = up_by[2], name = "m" if up_by[0] == 3 and up_by[1] == 7 else "°" if up_by[0] == 3 else "+" if up_by[1] == 8 else ""}
+		var q: Array = BORROWED.major if 4 in s else BORROWED.minor; var b: Array = q[c - 7]; var own := kind(c - 7); if own.on == b[0] and own.name == b[1]: b = [b[0], "m" if b[1] == "" else "", 10]   # the scale has it already, so it's the other kind
+		return {on = b[0], third = 4 if b[1] == "" else 3, fifth = 6 if b[1] == "°" else 7, seventh = b[2], name = b[1]}
+	func tones() -> Array:
+		var q := kind(chord); var out := [0, q.third, q.fifth]
+		for t_ in TOPS[top][1]: out.append(q.seventh if t_ == 7 else (21 - q.seventh if q.seventh in [10, 11] else 10) if t_ == -7 else (18 if q.third == 4 else 17) if t_ == 11 else t_)
 		return out
-	func called() -> String: var a: Array = notes(); var third: int = a[1] - a[0]; var fifth: int = a[2] - a[0]; return Loft.NOTES[posmod(a[0], 12)] + ("" if third == 4 else " min" if fifth == 7 else " dim") + ("7" if sevenths else "")
+	func notes() -> Array:
+		var q := kind(chord); var low: int = 36 + (loft.root + int(q.on)) % 12; var t_ := tones(); var out := []
+		if t_.all(func(n): return n < 12): t_.sort(); for i in N: out.append(low + t_[i % t_.size()] + 12 * (i / t_.size()))
+		else:   # what goes beyond the octave stays out of the lowest one, where it would only growl
+			out = [low, low + int(q.fifth)]; var over := []; for n in t_: if not n % 12 in over: over.append(n % 12)
+			over.sort(); var i := 0
+			while out.size() < N: out.append(low + 12 + int(over[i % over.size()]) + 12 * (i / over.size())); i += 1
+		return out
+	func short(c: int) -> String: var q := kind(c); return (FLATS if c > 6 or loft.root in [1, 3, 5, 8, 10] else Loft.NOTES)[posmod(loft.root + q.on, 12)] + q.name
+	func called() -> String: var t_: String = TOPS[top][0]; var q := kind(chord); return short(chord) + ("" if t_ == "" else ("maj" if (q.seventh == 11) != (top == 5) and q.seventh != 9 and top != 4 else "") + t_.trim_suffix("*"))
+	func _tops(e: InputEvent) -> int: return int(e.shift_pressed) | int(e.alt_pressed) << 1 | int(e.ctrl_pressed) << 2 if e is InputEventKey else 0
+	func _choose(c: int, t_: int) -> void: chord = c; top = t_
 	func pluck(i: int, vel: float) -> void: loft.play(Loft.LINE, true, notes()[i], vel); if roll.is_empty() or i == 0: _judge(chord)
 	func press(e: InputEvent, on: bool, pad: int) -> void:
 		if pad >= 0:
-			if on: chord = pad % 7
+			if on: _choose(pad % 7 + (7 if Hands.held("shield") else 0), int(Hands.held("sword")))
+		elif e is InputEventKey and e.physical_keycode in [KEY_SHIFT, KEY_ALT, KEY_CTRL]:   # pressed or let go while a chord's own key is down
+			if key_ >= 0: var bit: int = {KEY_SHIFT: 1, KEY_ALT: 2, KEY_CTRL: 4}[e.physical_keycode]; top = top | bit if on else top & ~bit
+		elif e is InputEventKey and not on: key_ = -1 if e.physical_keycode == key_ else key_
 		elif moused(e) or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER: touching_ = on; was = d.point.x
 		elif not on: return
 		elif e is InputEventKey and e.physical_keycode == KEY_SPACE or e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT or e is InputEventJoypadButton and e.button_index == Hands.RT: roll = range(N).map(func(i): return [i * .022, i]); _judge(chord)
 		elif e is InputEventKey:
-			var i: int = e.physical_keycode - KEY_1; if i < 0 or i > 6: i = [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J].find(e.physical_keycode)
-			if i >= 0: chord = i
-			elif e.physical_keycode in [KEY_SHIFT, KEY_8]: sevenths = not sevenths
+			var i: int = e.physical_keycode - KEY_1; if i < 0 or i > 6: i = HOME.find(e.physical_keycode)
+			if i < 0: i = ABOVE.find(e.physical_keycode); if i >= 0: i += 7
+			if i >= 0: _choose(i, _tops(e)); key_ = e.physical_keycode
 	func play(dt: float) -> void:
 		for q in roll: q[0] -= dt
 		while not roll.is_empty() and roll[0][0] <= 0.: loft.play(Loft.LINE, true, notes()[roll[0][1]], .7); roll.pop_front()
@@ -434,14 +473,18 @@ class Lines extends Instrument:
 		for i in N: shake_[i] += dt; var k: float = .035 * exp(-shake_[i] * 3.) * sin(shake_[i] * 90.); var m: MeshInstance3D = strings[i]; m.transform = Transform3D(Basis().scaled(Vector3(.014 + absf(k) * .5, 1.98, .014)), v(x_(i) + k, 1.75, 1.61)); m.material_override = Look.world("glow2" if shake_[i] < .3 else "pale")
 		for i in 9: var s := i * 1.35; var n := int(s) % N; var k: float = exp(-shake_[n] * 2.) * sin(shake_[n] * 14.) * .5 + .06 * sin(Net.now() * 1.3 + i); put(cloth[i], v(lerpf(-1.2, 1.2, i / 8.), 1.74, 2.56), Basis(Vector3.RIGHT, k)); put(_parts["g%d" % i], v(lerpf(-1.2, 1.2, i / 8.), 1.74, 2.6))
 	func tune() -> Array: return [0, 3, 4, 0, 5, 3, 4, 0].reduce(func(o, c_): return o + [[o.size() * 2., c_, 1.6]], [])
-	func title() -> String: return "%d: %s" % [chord + 1, called()]
-	func below() -> String: return "1-7 chord  Hold and draw across  Space all  Shift 7ths  Enter hymn sheet" if not Hands.pad else "{cross} and buttons chord  LB and LS strum  RT all  View hymn sheet"
+	func title() -> String: return called()
+	func begin() -> void: super(); key_ = -1
+	func hints() -> Array: return [[["1", "7"], "chord"], [["mouse1"], "strum"], [["Space"], "hand"]] + LAST if not Hands.pad else [[["{cross}", "{yes}"], "chord"], [["{shield}"], "♭"], [["{sword}"], "7"], [["{guard}", "{move}"], "strum"], [["{hit}"], "hand"]] + LAST_PAD
 	func eye() -> Transform3D: return _look(at(0, -.55, 1.9), at(0, 1.75, 1.62))
 	func wide() -> float: return 58.
-	func lane(p: float, S: Vector2) -> float: return S.x / 2. + (p - 3.) * 34.
-	func floor_(S: Vector2) -> float: return S.y - 48.
+	func lane(p: float, S: Vector2) -> float: return S.x / 2. + (p - 3.) * 40.
+	func floor_(S: Vector2) -> float: return S.y - 92.
 	func draw_keys(on: CanvasItem, hud: Hud, S: Vector2) -> void:
-		for i in 7: var x := lane(i, S); var r := Rect2(x - 14, S.y - 46, 28, 13); Px.panel(on, r, hud.c("teal", 1) if i == chord else Look.ink(), hud.c("teal" if i == chord else "plum2", 2)); Px.write(on, Vector2(x, S.y - 42), str(i + 1), Look.ink() if i == chord else hud.c("pale", 2), 1, 1)
+		for c in 14:   # the borrowed ones above, the scale's own below, each with its key
+			var x := lane(c % 7, S); var y := S.y - (75. if c < 7 else 91.); var r := Rect2(x - 18, y, 36, 13); var mine := c == chord; var col := "teal" if c < 7 else "plum"; Px.panel(on, r, hud.c("gold", 1) if mine else hud.c(col, 0), hud.c("gold" if mine else col, 2)); on.draw_rect(Rect2(x - 17, y + 1, 9, 11), Look.ink())
+			Px.write(on, Vector2(x - 12.5, y + 4), "ASDFGHJQWERTYU"[c], hud.c("gold", 2), 1, 1); Px.write(on, Vector2(x + 5, y + 4), short(c), Look.ink() if mine else hud.c("pale", 2), 1, 1)
+		if not Hands.pad: Icons.row(on, Vector2(S.x / 2., S.y - 56), [[["Shift"], "7"], [["Alt"], "9"], [["Shift", "Alt"], "7♭9"], [["Ctrl"], "6"]], hud.c("gold", 2)); Icons.row(on, Vector2(S.x / 2., S.y - 38), [[["Ctrl", "Shift"], "maj7 / 7"], [["Ctrl", "Alt"], "11"], [["Ctrl", "Shift", "Alt"], "13"]], hud.c("gold", 2))
 		cross(on, at(d.point.x * 1.3, 1.7, 1.6), hud.c("bad" if touching_ else "gold", 2), 3.)
 
 ## Sixteen half-beats across, eight steps of the scale up. A light left on sings every time the porter goes by, for everybody, whether anyone's at it or not.
@@ -471,14 +514,15 @@ class Hotel extends Instrument:
 			else: lights.set_instance_transform(n, Transform3D(Basis(), cell(c_, r))); n += 1
 		lights.visible_instance_count = n; blaze.visible_instance_count = m; var x := (fposmod(b, Loft.STEPS) - 7.5) * Loft.D.hotel[0] as float; put(_parts.Porter, v(x, 2.8, .32 + .05 * absf(sin(b * PI))), Basis(Vector3.UP, .5))
 	func title() -> String: return "%s  %s" % [Loft.name_of(loft.degree(at_.y)), "%d and" % (at_.x / 2 % 4 + 1) if at_.x % 2 else str(at_.x / 2 % 4 + 1)]
-	func below() -> String: return "Mouse or arrows  Click lights  Backspace all out  Esc leaves" if not Hands.pad else "{cross} Which   A: light   Y: all out"
+	func hints() -> Array: return [[["mouse1"], "bulb"], [["Space"], "bulb"], [["Backspace"], "dark"], [["Esc"], "exit"]] if not Hands.pad else [[["{cross}"], "move"], [["{yes}"], "bulb"], [["{roll}"], "dark"], [["{pause}"], "exit"]]
 	func eye() -> Transform3D: return _look(at(0, -.75, 1.95), at(0, 3., 1.9))
 	func wide() -> float: return 58.
 	func draw_keys(on: CanvasItem, hud: Hud, _S: Vector2) -> void: cross(on, root.global_transform * cell(at_.x, at_.y), hud.c("teal", 2), 5.)
 
 ## What is played while the angel writes comes round again, for everybody, until it's taken back. Four cylinders, sixteen beats each.
 class Angel extends Instrument:
-	const WHAT := ["Write", "Take back", "Wipe", "First note", "Scale", "Speed", "Straighten"]
+	const WHAT := ["Record", "Undo", "Clear", "Key", "Scale", "Tempo", "Quantize"]
+	const ICONS := ["record", "undo", "trash", "key", "scale", "metro", "magnet"]
 	var pick := 0
 	func made() -> void:
 		for i in Loft.TAPES: part("Wax", "w%d" % i)
@@ -507,16 +551,16 @@ class Angel extends Instrument:
 			4: loft.set_(1, posmod(loft.scale_ + n, Loft.SCALES.size()))
 			5: loft.set_(3, clampi(loft.speed + n, 0, Loft.SPEEDS.size() - 1))
 			6: loft.set_(8, int(not loft.straight))
-	func value(i: int) -> String: return [("Stop" if not loft.taking.is_empty() else "%d of %d" % [loft.tapes.size(), Loft.TAPES]), "The last", "All", Loft.NOTES[loft.root], Loft.SCALES[loft.scale_][0], str(int(loft.bpm())), "Yes" if loft.straight else "No"][i]
+	func value(i: int) -> String: return ["%d/%d" % [loft.tapes.size(), Loft.TAPES], "", "", Loft.NOTES[loft.root], Loft.SCALES[loft.scale_][0], str(int(loft.bpm())), "On" if loft.straight else "Off"][i]
 	func show_(_dt: float) -> void:
 		var b := loft.beat(); for i in Loft.TAPES: var on: bool = i < loft.tapes.size(); var q: Node3D = _parts["w%d" % i]; var writing: bool = i == loft.tapes.size() and not loft.taking.is_empty() and b >= loft.taking.start; q.visible = on or writing or i == 0 or not demo; put(q, v((i - 1.5) * .46, 1.5, 1.18 + (.03 * absf(sin(b * PI)) if writing else 0.)), Basis(Vector3.RIGHT, b * .8 if on or writing else 0.), 1. if on or writing else .7)
-	func title() -> String: return "The Angel"
-	func below() -> String: return "A D what  W S change  R writes  Backspace takes back  Esc leaves" if not Hands.pad else "{cross} What, and change   A: do it"
+	func title() -> String: return WHAT[pick]
+	func hints() -> Array: return [[["A", "D"], "choose"], [["W", "S"], "change"], [["R"], "record"], [["Backspace"], "undo"], [["Esc"], "exit"]] if not Hands.pad else [[["{cross}"], "move"], [["{yes}"], "change"], [["{pause}"], "exit"]]
 	func eye() -> Transform3D: return _look(at(1.25, -.45, 2.35), at(-.05, 1.9, 1.72))
 	func wide() -> float: return 56.
 	func draw_keys(on: CanvasItem, hud: Hud, S: Vector2) -> void:
 		for i in WHAT.size():
-			var x := S.x / 2. + (i - 3) * 62.; var r := Rect2(x - 29, S.y - 58, 58, 24); Px.panel(on, r, hud.c("plum2", 1) if i == pick else Look.ink(), hud.c("gold" if i == pick else "plum2", 2)); Px.write(on, Vector2(x, S.y - 54), WHAT[i], hud.c("pale", 2), 1, 1); Px.write(on, Vector2(x, S.y - 44), value(i), hud.c("gold", 2), 1, 1)
+			var x := S.x / 2. + (i - 3) * 62.; var r := Rect2(x - 29, S.y - 58, 58, 24); Px.panel(on, r, hud.c("plum2", 1) if i == pick else Look.ink(), hud.c("gold" if i == pick else "plum2", 2)); Icons.draw(on, Vector2(x - 4, S.y - 56), ("stop" if i == 0 and not loft.taking.is_empty() else ICONS[i]), hud.c("bad" if i == 0 else "pale", 2)); if value(i) != "": Px.write(on, Vector2(x, S.y - 43), value(i), hud.c("gold", 2), 1, 1)
 		var b := loft.beat(); for i in Loft.TAPES:
 			var r := Rect2(S.x / 2. - 98 + i * 50, S.y - 76, 46, 9); on.draw_rect(r.grow(1), Look.ink()); on.draw_rect(r, hud.c("plum2", 0)); if i >= loft.tapes.size(): continue
 			for e in loft.tapes[i].events: if e.on: on.draw_rect(Rect2(r.position + Vector2(e.b / Loft.TAPE * 45., 1 + fposmod(e.pitch, 8.)), Vector2(1, 1)), hud.c("gold", 2))

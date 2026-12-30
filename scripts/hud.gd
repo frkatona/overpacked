@@ -18,6 +18,7 @@ var _bark_again := 0.
 var _wipe: Control
 var _zip := 1.
 var _was := -1
+var quiet := false          # something is being read: nobody talks over it
 var _lines := []            # {text, age}
 var _pops := []             # numbers over heads: {at, text, kind, big, age}
 var _banner := ""
@@ -29,7 +30,7 @@ var _hurt := 0.
 var _call := ["", "gold", 9.]   # a word for what was just done
 var _rays := []
 const HINTS := ["{move} Run   {jump} Jump, twice   {dash} Dash", "{hit} Swing, again as the ring closes   {shield} Shield", "{shield} just before a blow: parry", "{plunge} in the air: plunge", "{dash} behind the shield: bash", "{sword} Next sword   {guard} Next shield   {grip} Grip"]
-const EVERYTHING := [["move", "Run"], ["look", "Look round"], ["jump", "Jump, and again in the air"], ["dash", "Dash, or bash behind the shield"], ["hit", "Swing. Again on the beat: harder"], ["shield", "Shield. Just in time, it parries"], ["plunge", "Plunge, in the air"], ["sword", "Next sword"], ["guard", "Next shield"], ["grip", "One hand, both, two swords"], ["use", "Kneel, knock, pull a lever"], ["talk", "Talk to the others, held down"], ["pause", "Pause"]]
+const EVERYTHING := [["move", "Run"], ["look", "Look round"], ["jump", "Jump, and again in the air"], ["dash", "Dash, or bash behind the shield"], ["hit", "Swing. Again on the beat: harder"], ["shield", "Shield. Just in time, it parries"], ["plunge", "Plunge, in the air"], ["sword", "Next sword"], ["guard", "Next shield"], ["grip", "One hand, both, two swords"], ["use", "Shop, knock, pull a lever"], ["read", "Read a sign"], ["talk", "Talk to the others, held down"], ["pause", "Pause"]]
 var _air: Control           # over everything: that the host is gone, and who is talking
 var _band_age := 99.
 
@@ -41,7 +42,9 @@ func _ready() -> void:
 	file = SkillTable.new(); file.game = game; file.set_anchors_preset(Control.PRESET_FULL_RECT); file.visible = false; root.add_child(file)
 	talk = Talk.new(); talk.game = game; root.add_child(talk); talk.done.connect(changed)
 	menu = Menu.new(); menu.game = game; root.add_child(menu); _wipe = Control.new(); _wipe.set_anchors_preset(Control.PRESET_FULL_RECT); _wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE; _wipe.draw.connect(func(): Cut.zip(_wipe, _wipe.size, _zip)); root.add_child(_wipe); _air = Control.new(); _air.set_anchors_preset(Control.PRESET_FULL_RECT); _air.mouse_filter = Control.MOUSE_FILTER_IGNORE; _air.draw.connect(_draw_air); root.add_child(_air); Net.voice.typing = func(): return menu.visible and menu.typing
-	changed()
+	root.resized.connect(_middle); _middle.call_deferred(); changed()
+## The two boards are laid out for 480 by 270, and stand in the middle of anything larger.
+func _middle() -> void: for q in [table, file]: q.set_anchors_preset(Control.PRESET_TOP_LEFT); q.size = Vector2(480, 270); q.position = ((view.size - q.size) / 2.).floor().max(Vector2.ZERO)
 func _set_kept(k: String, v: Variant) -> void: var f := ConfigFile.new(); f.load(Net.cfg); f.set_value("me", k, v); f.save(Net.cfg)
 ## Shuts the screen and unzips it on whatever comes next.
 func zip() -> void: _zip = 0.; Sfx.play("zip", null, .8)
@@ -138,7 +141,7 @@ func _process(dt: float) -> void:
 	_call[2] += dt; _coats += dt; _banner_age += dt; _clue_age += dt; _act_age += dt; _bark_again -= dt; _hear_bark(dt); _hurt = maxf(0., _hurt - dt * 2.5)
 	for l in _lines.duplicate(): l.age += dt; if l.age > 4.: _lines.erase(l)
 	for l in _pops.duplicate(): l.age += dt; if l.age > .75: _pops.erase(l)
-	view.visible = game.phase != game.MENU and game.phase != game.OVER and not talk.on; view.queue_redraw(); _air.queue_redraw()
+	game.mouse(); view.visible = game.phase != game.MENU and game.phase != game.OVER and not talk.on; view.queue_redraw(); _air.queue_redraw()
 
 func _hear_bark(dt: float) -> void:
 	if _bark.is_empty(): return
@@ -168,7 +171,7 @@ func _draw_beat(S: Vector2, h: Hero) -> void:
 		if k.what in ["time", "parry"]: for i in 8: var a := Vector2.from_angle(i * TAU / 8. + .39); view.draw_line(m + a * (11. + 14. * f), m + a * (15. + 20. * f), ink, 4.); view.draw_line(m + a * (11. + 14. * f), m + a * (15. + 20. * f), c("gold", 2), 2.)
 		elif k.what in ["early", "late"]: Px.write(view, m + Vector2(0, 14), k.what, c("dark", 2), 1, 1, ink)
 	if h.streak > 1 and h.fin == null: Px.write(view, m + Vector2(17, -14 - (2 if fresh and k.what == "time" and k.age < .08 else 0)), "x%d" % h.streak, c("gold", 2), 2, 0, ink)
-	var film: float = game.film(); if film > 0. and game._film.bars: var deep := roundf(24. * film); view.draw_rect(Rect2(0, 0, 480, deep), ink); view.draw_rect(Rect2(0, 270 - deep, 480, deep), ink); view.draw_rect(Rect2(0, deep, 480, 1), c("gold", 2)); view.draw_rect(Rect2(0, 269 - deep, 480, 1), c("gold", 2))
+	var film: float = game.film(); if film > 0. and game._film.bars: var deep := roundf(24. * film); view.draw_rect(Rect2(0, 0, S.x, deep), ink); view.draw_rect(Rect2(0, S.y - deep, S.x, deep), ink); view.draw_rect(Rect2(0, deep, S.x, 1), c("gold", 2)); view.draw_rect(Rect2(0, S.y - 1 - deep, S.x, 1), c("gold", 2))
 	if _call[2] < .85: Px.write(view, m + Vector2(0, -47), _call[0], c(_call[1], 2 if _call[1] != "teal" else 1), 3 if _call[2] < .06 else 2, 1, ink)
 ## How near its clasps are to bursting, from the middle outwards.
 func _strain(at: Vector2, w: float, f: float) -> void:
@@ -186,16 +189,17 @@ func _draw_fight() -> void:
 	if game.arena.deacon.full():   # the big machine has the whole picture, but for whoever needs you
 		game.arena.deacon.paint(view, self, h); var n_ := 0; for o in game.heroes.values(): if o != h and o.down: Px.write(view, Vector2(S.x / 2., 4 + n_ * 9), "%s is down" % o.title, c("bad", 1), 1, 1, ink); n_ += 1
 		return
-	game.arena.train.paint(view, self, h); game.arena.wood.paint(view, self, h); game.arena.shrine.paint(view, self, h); game.arena.town.paint(view, self, h); game.arena.thursday.paint(view, self, h); game.arena.line.paint(view, self, h); game.arena.deacon.paint(view, self, h); game.arena.evening.paint(view, self, h)
+	game.arena.train.paint(view, self, h); game.arena.wood.paint(view, self, h); game.arena.shrine.paint(view, self, h); game.arena.town.paint(view, self, h); game.arena.thursday.paint(view, self, h); game.arena.line.paint(view, self, h); game.arena.deacon.paint(view, self, h); game.arena.evening.paint(view, self, h); quiet = false; game.arena.signs.paint(view, self, h)
 	if _hurt > 0.: for i in 4: view.draw_rect(Rect2(Vector2.ZERO, S).grow(-1 - i * 3), Color(c("coral", 1), 1. if _hurt > i * .25 else 0.), false, 2)
 	for l in _pops: if not game.camera.is_position_behind(l.at): var p: Vector2 = game.camera.unproject_position(l.at + Vector3.UP * l.age * 1.1); var a: PackedStringArray = l.kind.split(":"); Px.write(view, p, l.text, c(a[0], int(a[1]) if a.size() > 1 else 1), l.big + (1 if l.age < .07 else 0), 1, ink)
-	if h and game.phase in [game.FIGHT, game.PAY] and not h.stats.is_empty():
+	var spar: bool = (game.sparring() or game.phase == game.PACK and h != null and not packing() and h.hp < h.top_hp - .5) and game.arena.evening.before(h) == ""
+	if h and (game.phase in [game.FIGHT, game.PAY] or spar) and not h.stats.is_empty():
 		if not h.driving(): _draw_beat(S, h)
 		for q in game.monsters.values():
 			if q.boss() or q.strain <= 0. or q.position.distance_to(h.position) > 14.: continue
 			var o: Vector3 = q.position + Vector3.UP * (q.k.h + .35); if not game.camera.is_position_behind(o): _strain(game.camera.unproject_position(o).round(), 22., q.strain / q.toughness())
 		if not plays: view.draw_rect(Rect2((S / 2.).floor() - Vector2(1, 1), Vector2(3, 3)), ink); view.draw_rect(Rect2((S / 2.).floor(), Vector2(1, 1)), Color.WHITE)
-		_tags(Vector2(7, 6), h.hp / h.top_hp, 8, "coral"); Px.write(view, Vector2(99, 12), "%d" % ceili(maxf(0., h.hp)), c("pale", 2), 1, 0, ink); bar(Rect2(8, 23, 86, 3), h.stamina / 100., "teal" if h._tired <= 0. or h.stamina > 25. else "bad"); bar(Rect2(98, 23, 12, 3), h.dash_ready(), "gold")
+		var up_ := 24. if spar else 0.; _tags(Vector2(7, 6 + up_), h.hp / h.top_hp, 8, "coral"); Px.write(view, Vector2(99, 12 + up_), "%d" % ceili(maxf(0., h.hp)), c("pale", 2), 1, 0, ink); bar(Rect2(8, 23 + up_, 86, 3), h.stamina / 100., "teal" if h._tired <= 0. or h.stamina > 25. else "bad"); bar(Rect2(98, 23 + up_, 12, 3), h.dash_ready(), "gold")
 		if Net.voice.live: waves(view, Vector2(122, 11), c("gold", 2))
 		var x := S.x - 8
 		if not plays: for i in range(h.stats.swords.size() - 1, -1, -1): x = _slot(h.stats.swords[i].id, x, S.y - 8, i == h.held or i == h.other())
@@ -203,15 +207,15 @@ func _draw_fight() -> void:
 		if h.grips().size() > 1 and not h.driving() and not plays: Hands.line(view, Vector2(S.x - 8, S.y - (56 if h.stats.swords.size() < 2 and h.stats.shields.size() < 2 else 69)), "{grip} " + Moves.NAMES[h.grip], c("pale", 2), 2, ink)
 		if _clue_age > 4. and not h.driving() and not plays: Hands.line(view, Vector2(S.x - 8, S.y - 56), ("{guard} Shield   " if h.stats.shields.size() > 1 else "") + ("{sword} Sword" if h.stats.swords.size() > 1 else ""), c("pale", 2), 2, ink)
 		var boss: Monster = game.boss()
-		Px.write(view, Vector2(S.x / 2., 7), "Round %d" % game.round_number, c("gold", 2), 2, 1, ink); bar(Rect2(roundf(S.x / 2.) - 45, 22, 90, 3), float(game.left) / maxf(1., game.total), "gold")
+		if not spar: Px.write(view, Vector2(S.x / 2., 7), "Round %d" % game.round_number, c("gold", 2), 2, 1, ink); bar(Rect2(roundf(S.x / 2.) - 45, 22, 90, 3), float(game.left) / maxf(1., game.total), "gold")
 		if game.wood:   # one of them, or two
 			var up := 0; for q in game.monsters.values():
 				if not q.boss(): continue
 				var at := Vector2(9, S.y - 13 - up * 24); Px.write(view, at - Vector2(1, 12), Clues.WHO.get(q.kind, ""), c("pale", 2), 1, 0, ink); bar(Rect2(at, Vector2(180 if q.kind == "lion" else 120, 4)), q.hp / q.top_hp, "bad"); _strain(at + Vector2(90 if q.kind == "lion" else 60, 6), 180. if q.kind == "lion" else 120., q.strain / q.toughness()); up += 1
 		elif boss: Px.write(view, Vector2(8, S.y - 28), Clues.NAMES[game.act], c("pale", 2), 2, 0, ink); bar(Rect2(9, S.y - 13, 180, 5), boss.hp / boss.top_hp, "bad"); _strain(Vector2(99, S.y - 6), 180., boss.strain / boss.toughness())
 		if boss and game.last_fight(): for i in 3: view.draw_rect(Rect2(194 + i * 8, S.y - 14, 7, 7), ink); view.draw_rect(Rect2(195 + i * 8, S.y - 13, 5, 5), c("bad" if i >= game.act - 1 else "dark", 1))
-		Px.write(view, Vector2(S.x - 8, 8), "%dG" % game.pack.gold, c("gold", 2), 2, 2, ink); for i in game.LIVES: view.draw_rect(Rect2(S.x - 17 - i * 12, 22, 10, 6), ink); view.draw_rect(Rect2(S.x - 16 - i * 12, 23, 8, 4), c("coral" if i < game.lives else "dark", 1)); view.draw_rect(Rect2(S.x - 14 - i * 12, 24, 1, 2), ink)
-		var y := 36.
+		if not spar: Px.write(view, Vector2(S.x - 8, 8), "%dG" % game.pack.gold, c("gold", 2), 2, 2, ink); for i in game.LIVES: view.draw_rect(Rect2(S.x - 17 - i * 12, 22, 10, 6), ink); view.draw_rect(Rect2(S.x - 16 - i * 12, 23, 8, 4), c("coral" if i < game.lives else "dark", 1)); view.draw_rect(Rect2(S.x - 14 - i * 12, 24, 1, 2), ink)
+		var y := 36. + up_
 		for o in game.heroes.values():
 			if o == h or not game.seats.has(o.peer) or not game.seats[o.peer].playing: continue
 			Px.write(view, Vector2(8, y), o.title, c(Look.seat(o.seat), 2), 1, 0, ink); if Net.voice.speaking(game.seats[o.peer].uid): waves(view, Vector2(12 + Px.wide(o.title) + 14, y - 1), c(Look.seat(o.seat), 2))
@@ -223,10 +227,10 @@ func _draw_fight() -> void:
 			if game.reviving(o.peer) > 0.: bar(Rect2(q + Vector2(-20, 9), Vector2(40, 3)), game.reviving(o.peer), "gold")
 		if h.down: Px.write(view, Vector2(S.x / 2., S.y * .36), "You're down", c("bad", 1), 3, 1, ink); if game.reviving(h.peer) > 0.: bar(Rect2(S.x / 2. - 40, S.y * .36 + 24, 80, 4), game.reviving(h.peer), "gold")
 	var t := Clues.line(game.round_number); var who := "It" if game.round_number == 5 else "Clue %d" % game.round_number
-	if not _bark.is_empty() and game.phase in [game.FIGHT, game.PACK]: _say(Px.fair(_bark[1], 44), Clues.WHO.get(_bark[0], Clues.NAMES[game.act]), _bark[2] * 30. / 38.)
+	if not quiet and not _bark.is_empty() and game.phase in [game.FIGHT, game.PACK]: _say(Px.fair(_bark[1], 44), Clues.WHO.get(_bark[0], Clues.NAMES[game.act]), _bark[2] * 30. / 38.)
 	if game.phase == game.FIGHT and _act_age < 2.6: Px.write(view, Vector2(S.x / 2., S.y * .36), Clues.NAMES[game.act] if not game.wood else "The Lion" if _card < 2 else "Heads and Tails", c("gold", 2), 4, 1, ink)
 	if game.phase == game.FIGHT and _bark.is_empty() and _clue_age < 2.5 + t.length() / 20. and _clue_age > .8: _say(Px.fair(t, 44), who, _clue_age - .8)
 	elif game.phase == game.FIGHT and game.round_number == 1 and _clue_age < 26.: var k := HINTS + (["{talk} Hold to talk"] if Net.voice.there() and Net.voice.how == Voice.HOLD else []); for i in k.size(): Hands.line(view, Vector2(8, S.y - 6 - (k.size() - i) * 13), k[i], c("pale", 2), 0, ink)
 	if _banner_age < 2.6: Px.write(view, Vector2(S.x / 2., S.y * .3), _banner, c("gold", 2), 5 if _banner_age < .08 else 4, 1, ink); if _banner_age > .15: Px.write(view, Vector2(S.x / 2., S.y * .3 + 31), _under, c("pale", 2), 1, 1, ink)
 	if not _kept.is_empty(): _draw_kept(S, ink)
-	var j := 0; for l in _lines: Px.write(view, Vector2(S.x / 2., 84 + j * 10), l.text, c("pale", 2), 1, 1, ink); j += 1
+	var j := 0; for l in _lines if not quiet else []: Px.write(view, Vector2(S.x / 2., 84 + j * 10), l.text, c("pale", 2), 1, 1, ink); j += 1

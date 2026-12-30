@@ -8,7 +8,7 @@ const DEAF := .4            # how long the button does nothing after filling in 
 const WIDE := 33            # letters to a row
 const LEFT := ["loomis", "knight", "heir"]
 const PAUSE := {".": .26, "?": .3, "!": .2, ",": .12, ":": .16}
-const VOICE := {loomis = "v_loomis", stamps = "v_stamps", dell = "v_dell", girl = "v_dell", heir = "v_knight", it = "v_it", fitting = "v_it", coat = "v_coat", knight = "v_knight", lion = "v_lion", heads = "v_coat", tails = "v_lion"}
+const VOICE := {loomis = "v_loomis", stamps = "v_stamps", dell = "v_dell", girl = "v_dell", heir = "v_knight", it = "v_it", fitting = "v_it", coat = "v_coat", knight = "v_knight", dummy = "beep", lion = "v_lion", heads = "v_coat", tails = "v_lion"}
 var game: Node
 var on := false
 var lines := []

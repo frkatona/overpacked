@@ -463,8 +463,7 @@ func feel(cam: Camera3D, h: Hero, dt: float) -> void:
 	var riding := h != null and h.aboard; var s := state(seen); cam.fov = lerpf(cam.fov, 62. + (9. * pow(clampf(s.y / 36., 0., 1.), 1.5) if riding else 0.), 1. - exp(-dt * 3.)); _bump = maxf(0., _bump - dt * 3.4)
 	if riding: cam.global_position += heading(h.position, seen) * clampf(_lag, -.75, .75) + Vector3.UP * _hv[0] * .5; cam.global_basis = Basis(rightward(h.position, seen).normalized(), _pit[0] * .45) * cam.global_basis
 	var r := rumble(h.position + Vector3.UP if h else cam.global_position) * (.55 if riding else .8) + _bump * .8; _shook = lerpf(_shook, r, 1. - exp(-dt * 14.))
-	if not game.rumbles: return
-	if _shook > .01: var t := seen; var k := minf(1.1, _shook) * .0105; cam.global_basis = cam.global_basis * Basis.from_euler(Vector3((sin(t * 71.) + .6 * sin(t * 43. + 1.)) * k, (sin(t * 57. + 2.) + .5 * sin(t * 89.)) * k * .55, (sin(t * 64. + 4.) + .7 * sin(t * 37.)) * k * .9 + (_rol[0] * .5 if riding else 0.)))
+	if _shook > .01 and game.shaking > 0.: var t := seen; var k: float = minf(1.1, _shook) * .0105 * game.shaking; cam.global_basis = cam.global_basis * Basis.from_euler(Vector3((sin(t * 71.) + .6 * sin(t * 43. + 1.)) * k, (sin(t * 57. + 2.) + .5 * sin(t * 89.)) * k * .55, (sin(t * 64. + 4.) + .7 * sin(t * 37.)) * k * .9 + (_rol[0] * .5 if riding else 0.)))
 	if _shook > .04: Hands.hum(clampf(_shook * .6, 0., .8), clampf(_shook * .95 + _judder * .3 * float(riding), 0., 1.))
 
 # On the screen ------------------------------------------------------------------------------------------------------

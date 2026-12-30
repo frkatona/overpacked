@@ -1,0 +1,1003 @@
+[
+{
+"at": [
+0.0,
+8.28,
+0.2
+],
+"near": 9,
+"text": "LOST PROPERTY",
+"front": [
+0.0,
+1.0
+]
+},
+{
+"at": [
+0.0,
+8.28,
+-0.2
+],
+"near": 9,
+"text": "LOST PROPERTY",
+"front": [
+-0.0,
+-1.0
+]
+},
+{
+"at": [
+-3.237,
+-3.85,
+-0.141
+],
+"near": 7,
+"text": "TUESDAY",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+16.904,
+3.28,
+0.738
+],
+"near": 5,
+"text": "TRAINS|Keep right",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+16.464,
+3.28,
+0.719
+],
+"near": 5,
+"text": "TRAINS|Keep right",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+1.998,
+-5.84,
+0.087
+],
+"near": 3,
+"text": "STOP     POINTS     SPEED|One lever each",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+0.0,
+1.6,
+-4.71
+],
+"near": 5,
+"text": "THE 11:40",
+"front": [
+-0.0,
+-1.0
+]
+},
+{
+"at": [
+5.158,
+-2.16,
+3.028
+],
+"near": 5,
+"text": "NO STOP",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+5.402,
+-2.16,
+-2.567
+],
+"near": 5,
+"text": "WAY OUT",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+0.0,
+4.18,
+-28.0
+],
+"near": 18,
+"text": "BAGGAGE OFFICE",
+"front": [
+0.0,
+1.0
+]
+},
+{
+"at": [
+-16.316,
+2.14,
+19.074
+],
+"near": 12,
+"text": "YARD POWER|Do not lick",
+"front": [
+0.66,
+-0.75
+]
+},
+{
+"at": [
+10.197,
+-3.18,
+-69.621
+],
+"near": 4,
+"text": "NEW YORK|Nine o'clock",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+10.101,
+-3.18,
+-67.424
+],
+"near": 4,
+"text": "TOPEKA|Nine o'clock",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+10.005,
+-3.18,
+-65.226
+],
+"near": 4,
+"text": "HERE|Nine o'clock",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+9.909,
+-3.18,
+-63.028
+],
+"near": 4,
+"text": "THE MOON|Nine o'clock",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+9.813,
+-3.18,
+-60.83
+],
+"near": 4,
+"text": "UPSTAIRS|Nine o'clock",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+7.143,
+-2.67,
+-65.251
+],
+"near": 6,
+"text": "MONDAY",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+9.393,
+-4.06,
+-59.247
+],
+"near": 3.5,
+"text": "PUNCH IN",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+2.3,
+-0.35,
+-84.78
+],
+"near": 9,
+"text": "LONG WAY ROUND",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+0.474,
+17.49,
+-1.691
+],
+"near": 6,
+"text": "SUNDAY",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+0.466,
+17.49,
+-1.511
+],
+"near": 6,
+"text": "SUNDAY",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+9.53,
+3.1,
+1.807
+],
+"near": 5,
+"text": "UP TO SUNDAY",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+59.074,
+12.04,
+53.227
+],
+"near": 6,
+"text": "SATURDAY",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+58.892,
+8.94,
+98.663
+],
+"near": 9,
+"text": "FRIDAY|Closed for the weekend",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+10.233,
+-4.33,
+-72.523
+],
+"near": 4,
+"text": "THE 11:40|Backwards through the week||Wednesday, Tuesday, Monday|Sunday, Saturday, Friday",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+6.964,
+16.38,
+-1.307
+],
+"near": 4,
+"text": "THE 11:40|Backwards through the week||Wednesday, Tuesday, Monday|Sunday, Saturday, Friday",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+59.426,
+10.93,
+45.636
+],
+"near": 4,
+"text": "THE 11:40|Backwards through the week||Wednesday, Tuesday, Monday|Sunday, Saturday, Friday",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+35.005,
+-3.17,
+79.753
+],
+"near": 4,
+"text": "406",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+30.062,
+-3.917,
+84.292
+],
+"near": 3.5,
+"text": "406",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+15.001,
+2.75,
+80.702
+],
+"near": 9,
+"text": "HOLD",
+"front": [
+0.99,
+0.11
+]
+},
+{
+"at": [
+13.677,
+1.41,
+59.665
+],
+"near": 9,
+"text": "HOLD",
+"front": [
+0.98,
+0.22
+]
+},
+{
+"at": [
+1.088,
+-4.07,
+68.613
+],
+"near": 7,
+"text": "WEDNESDAY",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+1.328,
+-4.07,
+68.623
+],
+"near": 7,
+"text": "WEDNESDAY",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+7.777,
+2.128,
+19.031
+],
+"near": 7,
+"text": "WEDNESDAY",
+"front": [
+-0.52,
+-0.85
+]
+},
+{
+"at": [
+7.855,
+2.128,
+19.159
+],
+"near": 7,
+"text": "WEDNESDAY",
+"front": [
+0.52,
+0.85
+]
+},
+{
+"at": [
+30.336,
+-3.12,
+91.53
+],
+"near": 6,
+"text": "NO OUTLET",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-37.953,
+-2.838,
+65.377
+],
+"near": 5,
+"text": "DEAD END",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-38.322,
+-2.828,
+65.361
+],
+"near": 5,
+"text": "YOU AGAIN",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+-28.462,
+-2.32,
+64.995
+],
+"near": 6,
+"text": "SAME ST",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-29.018,
+-3.2,
+48.38
+],
+"near": 5,
+"text": "REMOVALS",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-31.056,
+-3.2,
+48.291
+],
+"near": 5,
+"text": "REMOVALS",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+-9.317,
+-4.15,
+68.959
+],
+"near": 7,
+"text": "THURSDAY",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-9.517,
+-4.15,
+68.951
+],
+"near": 7,
+"text": "THURSDAY",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+-67.002,
+-1.4,
+76.52
+],
+"near": 6,
+"text": "NOW WITH AN UPPER ROOM|and a loft (same floor)",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-71.764,
+-3.1,
+50.117
+],
+"near": 4.5,
+"text": "CLOSED? NO",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-72.746,
+-3.1,
+72.596
+],
+"near": 4.5,
+"text": "SOMEBODY IS SIX",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-72.068,
+0.86,
+61.415
+],
+"near": 9,
+"text": "DEACON POSSUM'S|PIZZA JUBILEE",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-62.734,
+3.848,
+56.718
+],
+"near": 9,
+"text": "JUBILEE|Every day is somebody's birthday",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-81.241,
+-1.16,
+74.817
+],
+"near": 5,
+"text": "THE UPPER ROOM|(same floor)",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-90.06,
+0.12,
+60.629
+],
+"near": 7,
+"text": "THE JUBILEE FOUR",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-89.221,
+-4.34,
+60.666
+],
+"near": 4.5,
+"text": "MAKE A JOYFUL NOISE",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-82.786,
+-2.04,
+48.305
+],
+"near": 4,
+"text": "THE UNPOUCHABLES|For up to four",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-77.75,
+-2.04,
+47.584
+],
+"near": 4,
+"text": "MIND THE MOLES",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-88.415,
+-1.8,
+48.84
+],
+"near": 4,
+"text": "THE RAPTURE|Few are chosen",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-74.463,
+-3.46,
+47.968
+],
+"near": 4,
+"text": "OUT OF ORDER",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-87.726,
+-1.4,
+70.2
+],
+"near": 5,
+"text": "SKI BALL",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-90.631,
+-4.4,
+49.394
+],
+"near": 4.5,
+"text": "ONE CHILD AT A TIME",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-77.249,
+-1.35,
+75.082
+],
+"near": 4.5,
+"text": "REDEMPTION||Pizza  12     Gold  30|Grace  40     Hat  60",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-90.737,
+-2.15,
+74.513
+],
+"near": 5,
+"text": "KITCHEN",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-82.58,
+-0.36,
+73.388
+],
+"near": 5,
+"text": "PILGRIM'S PROGRESS|Ski ball, by the long way||Hill Difficulty. Vanity Fair. Jacob's Ladder.|The Delectable Mountains. The Celestial City.|Mind the Slough of Despond",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-73.742,
+-1.28,
+79.359
+],
+"near": 5,
+"text": "THE CHOIR LOFT|(ground loft)",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+-81.268,
+-1.8,
+75.447
+],
+"near": 5,
+"text": "THE LOWER ROOM|(also this floor)",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-84.467,
+-1.84,
+75.357
+],
+"near": 5,
+"text": "HOUSE RULES||1  The machine does the hard part|2  You will be warned first|3  One mistake is not the end|4  It is not luck, unless it says so",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-87.957,
+-2.18,
+77.327
+],
+"near": 4.5,
+"text": "THE COLLECTION PLATE|Building fund||Some luck. Mostly you",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-81.582,
+-0.04,
+89.517
+],
+"near": 5,
+"text": "A WHEEL IN A WHEEL|Every four you make, it gets more so",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-76.544,
+-1.48,
+83.941
+],
+"near": 4.5,
+"text": "FISHERS OF MEN|What you catch is bait for something worse",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+-87.338,
+-0.035,
+89.526
+],
+"near": 5,
+"text": "BABEL|One button. How hard can it be||Brick. Talk. Doubt. Nerve. Heaven",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-95.251,
+-0.06,
+83.224
+],
+"near": 6,
+"text": "THE FLOOD|To Ararat",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-77.574,
+-1.62,
+75.658
+],
+"near": 5,
+"text": "THE ROLL",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-73.112,
+-1.8,
+79.386
+],
+"near": 5,
+"text": "THE UPPER ROOM|(it depends on where you stand)",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-62.897,
+-0.705,
+84.537
+],
+"near": 4.5,
+"text": "THE HENARMONIUM|Twenty-five hens, all in tune",
+"front": [
+-1.0,
+-0.04
+]
+},
+{
+"at": [
+-73.295,
+-0.715,
+87.686
+],
+"near": 4.5,
+"text": "THE POSSUM'S TAIL|Stroke, never pull",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-64.367,
+-1.065,
+78.067
+],
+"near": 4.5,
+"text": "THE BAGGAGE CLAIM|Unattended items will be struck",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-72.412,
+-1.318,
+83.521
+],
+"near": 4.5,
+"text": "THE WASHING LINE|Strum with clean hands",
+"front": [
+1.0,
+0.04
+]
+},
+{
+"at": [
+-66.591,
+-0.712,
+90.031
+],
+"near": 4.5,
+"text": "THE GRAND HOTEL|Every guest knows one note",
+"front": [
+0.04,
+-1.0
+]
+},
+{
+"at": [
+-69.162,
+-1.018,
+77.857
+],
+"near": 4.5,
+"text": "THE RECORDING ANGEL|Every idle note shall be accounted for",
+"front": [
+-0.04,
+1.0
+]
+},
+{
+"at": [
+-94.186,
+-3.3,
+52.642
+],
+"near": 3.5,
+"text": "STAFF ONLY",
+"front": [
+1.0,
+0.0
+]
+}
+]

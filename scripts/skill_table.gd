@@ -10,6 +10,7 @@ var _spots := {}
 var _t := 0.
 var _pops := {}
 var _over := ""
+var _keys := false
 var _quip := ""
 var _quip_age := 99.
 var _scraps := Cut.Scraps.new()
@@ -29,18 +30,29 @@ func _process(dt: float) -> void:
 	var heard := int(_quip_age * 34.); _quip_age += dt; if _quip != "" and heard < _quip.length() and int(_quip_age * 34.) > heard and heard % 2 == 0 and _quip[heard] != " ": Sfx.play("v_loomis", null, .55, pow(2., (_quip.unicode_at(heard) % 7 - 3) / 26.)); _him.syllable()
 	_him.talking = _quip != "" and _quip_age < 3. + _quip.length() / 34.; if not _him.talking: _him.feel("mild")
 	if Hands.pad: _mouse = (_mouse + Hands.stick(true) * dt * 190.).clamp(Vector2(4, 4), size - Vector2(4, 4))
-	_t += dt; _shake = maxf(0., _shake - dt * 4.); _scraps.step(dt); _him.position = Vector2(size.x - 58, -2); _back.material.set_shader_parameter("size", size); _back.material.set_shader_parameter("t", _t * .5); _back.material.set_shader_parameter("jolt", _shake * .5); queue_redraw()
+	_t += dt; _shake = maxf(0., _shake - dt * 4.); _scraps.step(dt); _him.position = Vector2(size.x - 58, -2); _back.set_anchors_preset(Control.PRESET_TOP_LEFT); _back.position = -position; _back.size = get_parent().size; _back.material.set_shader_parameter("size", _back.size); _back.material.set_shader_parameter("t", _t * .5); _back.material.set_shader_parameter("jolt", _shake * .5); queue_redraw()
 	var now := ""; for n in _spots: if _spots[n].has_point(_mouse): now = n
 	if now != _over: _over = now; if now != "": game.hud.menu._note(.55)
 	for k_ in _pops.keys(): _pops[k_] -= dt * 3.; if _pops[k_] <= 0.: _pops.erase(k_)
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouse: _mouse = e.position
+	if e is InputEventMouse: _mouse = e.position; _keys = false
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_LEFT: _press()
 		elif e.button_index == MOUSE_BUTTON_RIGHT: _undo()
 		accept_event()
-func _unhandled_key_input(e: InputEvent) -> void: if visible and e.pressed and not e.echo and e.physical_keycode == KEY_R: _undo(); get_viewport().set_input_as_handled()
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not visible or not e.pressed or game.hud.menu.visible: return
+	var way: Vector2i = Hands.arrow(e)
+	if way != Vector2i.ZERO:
+		if not _keys and _find() == "" and _spots.has("wide"): _mouse = _spots.wide.get_center()
+		else: nudge(way)
+		_keys = true
+	elif e.echo: return
+	elif e.physical_keycode in [KEY_R, KEY_BACKSPACE, KEY_DELETE]: _undo()
+	elif e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]: _keys = true; _press()
+	else: return
+	get_viewport().set_input_as_handled()
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or not e is InputEventJoypadButton or not e.pressed: return
 	if Hands.hit(e, "take"): _press()
@@ -106,5 +118,5 @@ func _draw() -> void:
 	var bk := Rect2(349, y0 + 54, W - 360, 15); _spots.leave = bk; Px.panel(self, bk, k("teal", 2 if over == "leave" else 1), k("teal", 2)); Px.write(self, bk.get_center() - Vector2(0, 5), "Back", ink, 2, 1)
 	var said := Px.fair(_quip, 19); var bw := 0; for s in said: bw = maxi(bw, Px.wide(s))
 	if _quip != "" and _quip_age < 3. + _quip.length() / 34.: var q := Vector2(W - 66 - bw - 8, 4); Px.panel(self, Rect2(q, Vector2(bw + 10, 6 + said.size() * 8)), ink, k("teal", 2)); var n := int(_quip_age * 34.); for i in said.size(): Px.write(self, q + Vector2(5, 4 + i * 8), said[i].left(maxi(0, n)), k("pale", 2)); n -= said[i].length()
-	if Hands.pad: for q in [[ink, 0.], [k("pale", 2), 1.]]: var i: float = q[1]; draw_colored_polygon(PackedVector2Array([_mouse + Vector2(i, i * 2.4), _mouse + Vector2(12 - i * 2.4, 10 - i * .6), _mouse + Vector2(6, 10 - i * .6), _mouse + Vector2(i, 15 - i * 2.4)]), q[0])
+	if Hands.pad or _keys: for q in [[ink, 0.], [k("pale", 2), 1.]]: var i: float = q[1]; draw_colored_polygon(PackedVector2Array([_mouse + Vector2(i, i * 2.4), _mouse + Vector2(12 - i * 2.4, 10 - i * .6), _mouse + Vector2(6, 10 - i * .6), _mouse + Vector2(i, 15 - i * 2.4)]), q[0])
 	_scraps.draw(self)

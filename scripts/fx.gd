@@ -15,7 +15,7 @@ static func prop(n: String) -> Node3D:
 static func shade(c: String) -> Color: var a := c.split(":"); return Look.colour(a[0], int(a[1]) if a.size() > 1 else 1)
 static func _form(f: int) -> ShaderMaterial:
 	if _flat.is_empty():
-		for i in 6: var m := ShaderMaterial.new(); m.shader = load("res://shaders/flat.gdshader"); m.set_shader_parameter("form", i); m.render_priority = 3; _flat.append(Look.inked(m))
+		for i in 7: var m := ShaderMaterial.new(); m.shader = load("res://shaders/flat.gdshader"); m.set_shader_parameter("form", i); m.render_priority = 3; _flat.append(Look.inked(m))
 		_quad = QuadMesh.new()
 	return _flat[f]
 ## form: 0 bits, 1 puffs of dust, 2 stars, 3 crosses
@@ -44,6 +44,18 @@ static func papers(to: Node, at: Vector3, way: Vector3, n := 5, form := 4, c := 
 	var p := CPUParticles3D.new(); p.material_override = _form(form); p.mesh = _quad; p.one_shot = true; p.amount = n; p.lifetime = long; p.lifetime_randomness = .3; p.explosiveness = .9; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = .4; p.direction = way.normalized() if way.length() > .01 else Vector3.UP; p.spread = 38.; p.initial_velocity_min = way.length() * .45; p.initial_velocity_max = way.length() * 1.15
 	p.gravity = Vector3.DOWN * 2.6; p.damping_min = 1.; p.damping_max = 3.; p.angle_min = -180.; p.angle_max = 180.; p.angular_velocity_min = -160.; p.angular_velocity_max = 160.; p.scale_amount_min = .17 if form == 4 else .24; p.scale_amount_max = .26 if form == 4 else .36; p.scale_amount_curve = _fade(); p.color = shade(c).srgb_to_linear(); p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_set_off(p, to, at, long + .2)
+## One plastic ball, kicked up out of many: it falls back among them.
+static func ball(to: Node, at: Vector3, v: Vector3, c: String) -> void:
+	if _live > 90: return
+	var p := CPUParticles3D.new(); p.material_override = _form(1); p.mesh = _quad; p.one_shot = true; p.amount = 1; p.lifetime = clampf(v.y / 6.5 + .12, .3, 1.1); p.explosiveness = 1.; p.direction = v.normalized(); p.spread = 0.; p.initial_velocity_min = v.length(); p.initial_velocity_max = v.length(); p.gravity = Vector3.DOWN * 13.; p.scale_amount_min = .3; p.scale_amount_max = .34; p.color = shade(c + ":1").srgb_to_linear(); p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_set_off(p, to, at, p.lifetime + .1)
+## Leaves, thrown up and in no hurry to come down.
+static func leaves(to: Node, at: Vector3, up: float, n := 26) -> void:
+	for c in ["leaf:2", "gold:1", "coral:1"]:
+		if _live > 78: return
+		var p := CPUParticles3D.new(); p.material_override = _form(6); p.mesh = _quad; p.one_shot = true; p.amount = maxi(1, n / 3); p.lifetime = 2.6; p.lifetime_randomness = .35; p.explosiveness = .96; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = .8; p.direction = Vector3.UP; p.spread = 32.; p.initial_velocity_min = up * .45; p.initial_velocity_max = up
+		p.gravity = Vector3.DOWN * 4.2; p.damping_min = 2.6; p.damping_max = 4.6; p.angle_min = -180.; p.angle_max = 180.; p.angular_velocity_min = -220.; p.angular_velocity_max = 220.; p.orbit_velocity_min = 0.; p.scale_amount_min = .16; p.scale_amount_max = .3; p.scale_amount_curve = _fade(); p.color = shade(c).srgb_to_linear(); p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_set_off(p, to, at, 2.8)
 ## Dust that runs outward along the ground.
 static func skirt(to: Node, at: Vector3, n := 8, speed := 4., size := .3) -> void:
 	if _live > 70: return

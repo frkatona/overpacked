@@ -2,6 +2,7 @@ class_name Menu
 extends Control
 ## The menus: at the start, in the middle of things, and at the end. Mouse, arrows or WASD; Enter, Escape. Whatever is pointed at plays the next note of a tune.
 
+const BAR := 178.            # where the bar of a slider begins, after the longest of their names
 const HOOK := [0, 3, 5, 6, 7, 10, 7, 12, 10, 7, 6, 3]
 const MENU_FEED := "LOST PROPERTY OFFICE   +++   OPEN ALL NIGHT   +++   NOTHING IS EVER THROWN AWAY   +++   IF IT HAS TEETH IT IS NOT YOUR BAG   +++   PLEASE KEEP YOUR COAT WITH YOU AT ALL TIMES   +++   "
 var game: Node
@@ -38,38 +39,43 @@ func _ready() -> void:
 	_back = ColorRect.new(); _back.set_anchors_preset(Control.PRESET_FULL_RECT); _back.mouse_filter = Control.MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/backdrop.gdshader"); _back.material = m; add_child(_back)
 	_knight = Poser.new(); add_child(_knight); _front = Control.new(); _front.set_anchors_preset(Control.PRESET_FULL_RECT); _front.mouse_filter = Control.MOUSE_FILTER_IGNORE; _front.draw.connect(_draw_front); add_child(_front); for i in 11: _rope.append([Vector2(-10, 60 + i * 4), Vector2(-10, 60 + i * 4)])
 func _go(id: String, text: String, pose := "stand", note := "") -> Dictionary: return {id = id, text = text, kind = "go", pose = pose, note = note}
+func _slider(id: String, text: String, get_: Callable, put: Callable, note := "", from := 0., till := 1.) -> Dictionary: return {id = id, text = text, kind = "slider", pose = "think", note = note, get = get_, put = put, from = from, till = till}
+func _check(id: String, text: String, get_: Callable, put: Callable, note := "") -> Dictionary: return {id = id, text = text, kind = "check", pose = "strike", note = note, get = get_, put = put}
 func _out(note := "") -> Dictionary: return _go("back", "Back", "leave", note)
 func _pages(p: String) -> Array:
 	match p:
 		"main":
-			var a := [_go("host_page", "Host a game", "welcome", "Open to anybody, or only to friends"), _go("join_page", "Join a game", "reach", "By code, or off the list"), _go("solo", "Play alone", "alone", "Just you and the luggage"), {id = "name", text = "Name", kind = "field", pose = "think", note = "What the tags say. %s to change it" % Hands.label("yes"), get = func(): return Net.player, put = func(s): Net.player = s, most = 16}, _go("options", "Options", "think", "Sound, voices, and what the buttons do"), _go("quit", "Quit", "leave", "The bags will still be here")]
-			var d: Dictionary = Shrine.read_back(); if not d.is_empty(): a.push_front(_go("candle_page", "Go on, round %d" % d.round, "cheer", "A candle is still burning for you"))
-			if Net.last_code != "": a.push_front(_go("rejoin", "Back to %s" % Net.last_code, "reach", "They may still be at it"))
+			var a := [_go("host_page", "Host game", "welcome", "Open to anybody, or only to friends"), _go("join_page", "Join game", "reach", "By code, or off the list"), _go("solo", "Play solo", "alone", "Just you and the luggage"), {id = "name", text = "Name", kind = "field", pose = "think", note = "What the tags say. %s to change it" % Hands.label("yes"), get = func(): return Net.player, put = func(s): Net.player = s, most = 16}, _go("options", "Options", "think", "Sound, voices, and what the buttons do"), _go("quit", "Quit", "leave", "The bags will still be here")]
+			var d: Dictionary = Shrine.read_back(); if not d.is_empty(): a.push_front(_go("candle_page", "Continue: round %d" % d.round, "cheer", "A candle is still burning for you"))
+			if Net.last_code != "": a.push_front(_go("rejoin", "Rejoin %s" % Net.last_code, "reach", "They may still be at it"))
 			return a
-		"candle": return [_go("on_alone", "Alone", "alone", "With the bag you had"), _go("on_open", "Open to all", "welcome", "Whoever was there gets their own bag back"), _go("on_shut", "By code only", "think", "Whoever was there gets their own bag back"), _out()]
-		"host": return [_go("open", "Open to all", "welcome", "On the list, for anybody with room in their evening"), _go("shut", "By code only", "think", "Five letters, copied for you to send to friends"), _out()]
+		"candle": return [_go("on_alone", "Solo", "alone", "With the bag you had"), _go("on_open", "Public lobby", "welcome", "Whoever was there gets their own bag back"), _go("on_shut", "Private lobby", "think", "Whoever was there gets their own bag back"), _out()]
+		"host": return [_go("open", "Public lobby", "welcome", "On the list, for anybody with room in their evening"), _go("shut", "Private lobby", "think", "Five letters, copied for you to send to friends"), _out()]
 		"join":
-			var a := [{id = "code", text = "Code", kind = "field", pose = "reach", note = "Five letters, beginning with P" + ("" if Hands.pad else ". Ctrl V works"), get = func(): return _typed, put = func(s): var found := Net.code_in(s.to_upper()); _typed = found if found != "" else s.to_upper().left(5), most = 5}, _go("join", "Join", "strike", "In you go"), _go("quick", "Any game", "cheer", "The fullest with room, or a new one for the next who asks")]
+			var a := [{id = "code", text = "Code", kind = "field", pose = "reach", note = "Five letters, beginning with P" + ("" if Hands.pad else ". Ctrl V works"), get = func(): return _typed, put = func(s): var found := Net.code_in(s.to_upper()); _typed = found if found != "" else s.to_upper().left(5), most = 5}, _go("join", "Join", "strike", "In you go"), _go("quick", "Quick join", "cheer", "The fullest with room, or a new one for the next who asks")]
 			for g in _games.slice(0, 5): a.append(_go("game:" + g.code, "%s  %d/%d" % [g.host, g.players, Net.SEATS], "reach", "Round %d, %s" % [g.round, "in a fight. You pack while they finish" if g.busy else "packing"]))
 			a.append(_out()); return a
-		"options":
-			var how := {id = "mouse", text = "Stick" if Hands.pad else "Mouse", kind = "slider", pose = "reach", note = "How fast you look round", from = .2, till = 3., get = func(): return game.turning if Hands.pad else game.sensitivity, put = func(x):
-				if Hands.pad: game.turning = x
-				else: game.sensitivity = x
-				game.hud._set_kept("stick" if Hands.pad else "mouse", x)}
-			return [{id = "sound", text = "Sound", kind = "slider", pose = "think", note = "", from = 0., till = 1., get = func(): return Sfx.sound, put = func(x): Sfx.sound = x; Sfx.keep()}, {id = "music", text = "Music", kind = "slider", pose = "cheer", note = "", from = 0., till = 1., get = func(): return Sfx.music, put = func(x): Sfx.music = x; Sfx.keep()}, how, {id = "flash", text = "Flashing", kind = "check", pose = "strike", note = "Black and white frames, and shaking letters", get = func(): return game.flashes, put = func(on): game.flashes = on; game.hud._set_kept("flashes", on)}, {id = "timing", text = "Beat ring", kind = "check", pose = "strike", note = "Closes as it is time to swing again", get = func(): return game.timing, put = func(on): game.timing = on; game.hud._set_kept("timing", on)}, {id = "films", text = "Film camera", kind = "check", pose = "cheer", note = "Goes round to the side for the end of a string", get = func(): return game.films, put = func(on): game.films = on; game.hud._set_kept("films", on)}, {id = "rumble", text = "Rumble", kind = "check", pose = "think", note = "The train, in the picture and in a controller", get = func(): return game.rumbles, put = func(on): game.rumbles = on; Hands.shaking = on; game.hud._set_kept("rumbles", on)}, {id = "dots", text = "Fixed dots", kind = "check", pose = "think", note = "The shading stays on things, and not on the screen", get = func(): return game.dots, put = func(on): game.dots = on; Look.stick(on); game.hud._set_kept("dots", on)}, _go("voice", "Voice chat", "cheer", "Who hears you, and how loud they are"), _go("controls", "Controls", "strike", "What every button does"), _out()]
+		"options": return [_go("audio", "Audio", "cheer", "Volumes and voice chat"), _go("video", "Video", "think", "Window, resolution and dithering"), _go("effects", "Effects", "strike", "Impact frames, camera shake and the camera"), _go("input", "Controls", "reach", "Sensitivity, vibration and key bindings"), _out()]
+		"audio": return [_slider("sound", "SFX volume", func(): return Sfx.sound, func(x): Sfx.sound = x; Sfx.keep(), "Footsteps, swords, luggage"), _slider("music", "Music volume", func(): return Sfx.music, func(x): Sfx.music = x; Sfx.keep(), "The gramophone, and everything else that hums"), _go("voice", "Voice chat", "cheer", "Who hears you, and how loud they are"), _out()]
+		"video":
+			var w := get_window(); return [_check("full", "Fullscreen", func(): return Display.is_full(w), func(on): Display.full(w, on), "The whole screen, or a window you can resize by its edges"), {id = "window", text = "Resolution", kind = "cycle", pose = "reach", note = Display.drawn(w), get = func(): return Display.says(w), step = func(d): Display.step(w, d)}, _check("vsync", "V-Sync", Display.has_vsync, func(on): Display.vsync(on); game.hud._set_kept("vsync", on), "Waits for the monitor, so the picture never tears"),
+				_slider("dither", "Dithering", func(): return game.dither, func(x): game.dither = x; Look.dither(x); game.hud._set_kept("dither", x), "Screen-space dithering strength. The dots between one shade and the next" if not game.dots else "Has no effect while surface-stable dithering is on"), _check("dots", "Surface-stable", func(): return game.dots, func(on): game.dots = on; Look.stick(on); game.hud._set_kept("dots", on), "World-space dithering: the dots stay on things, and not on the screen"), _out()]
+		"effects": return [_check("flash", "Impact frames", func(): return game.flashes, func(on): game.flashes = on; game.hud._set_kept("flashes", on), "Flashes on heavy hits and parries, and shaking letters"), _slider("shaking", "Camera shake", func(): return game.shaking, func(x): game.shaking = x; game.hud._set_kept("shaking", x), "Blows, landings and the train. All the way down is none"), _check("films", "Cinematics", func(): return game.films, func(on): game.films = on; game.hud._set_kept("films", on), "The camera goes round to the side for a finisher"), _check("timing", "Timing ring", func(): return game.timing, func(on): game.timing = on; game.hud._set_kept("timing", on), "Closes on the crosshair as it's time to swing again"), _out()]
+		"input":
+			var a := []; if not Hands.pad: a.append(_slider("mouse", "Mouse sens.", func(): return game.sensitivity, func(x): game.sensitivity = x; game.hud._set_kept("mouse", x), "Mouse sensitivity", .2, 3.))
+			a.append(_slider("stick", "Stick sens.", func(): return game.turning, func(x): game.turning = x; game.hud._set_kept("stick", x), "Controller look sensitivity", .2, 3.)); a.append(_check("rumble", "Vibration", func(): return game.rumbles, func(on): game.rumbles = on; Hands.shaking = on; game.hud._set_kept("rumbles", on), "Controller vibration")); a.append(_go("controls", "Key bindings", "strike", "What every button does")); a.append(_out()); return a
 		"voice":
 			var v := Net.voice; var note: String = v.trouble if v.trouble != "" else ["Nobody hears you, and you hear nobody", "They hear you while you hold %s" % Hands.label("talk"), "They hear you all the time"][v.how]
-			return [{id = "how", text = "Voice", kind = "cycle", pose = "cheer", note = note, get = func(): return Voice.HOWS[Net.voice.how], step = func(d): Net.voice.set_how(Net.voice.how + d)}, {id = "voices", text = "Loud", kind = "slider", pose = "think", note = "The others. The music makes room for them by itself", from = 0., till = 1., get = func(): return Net.voice.loud, put = func(x): Net.voice.set_loud(x)}, {id = "mic", text = "Mic", kind = "cycle", pose = "reach", note = "Default is whichever one Windows uses" if not v.mics.is_empty() else "The list comes once you're online", get = func(): return Net.voice.mic_name(), step = func(d): Net.voice.next_mic(d)}, _out("Voices go through Epic's servers. Nothing is kept by this game")]
+			return [{id = "how", text = "Voice", kind = "cycle", pose = "cheer", note = note, get = func(): return Voice.HOWS[Net.voice.how], step = func(d): Net.voice.set_how(Net.voice.how + d)}, _slider("voices", "Voice volume", func(): return Net.voice.loud, func(x): Net.voice.set_loud(x), "The others. The music makes room for them by itself"), {id = "mic", text = "Input", kind = "cycle", pose = "reach", note = "Input device. Default is whichever one Windows uses" if not v.mics.is_empty() else "Input device. The list comes once you're online", get = func(): return Net.voice.mic_name(), step = func(d): Net.voice.next_mic(d)}, _out("Voices go through Epic's servers. Nothing is kept by this game")]
 		"controls": return [_out()]
-		"pause": return [_go("resume", "Back to it", "strike", "" if Net.mode == "solo" else "The others haven't stopped")] + ([_go("players", "Players", "welcome", "Who is here, and who you'd rather not hear")] if Net.mode in ["host", "client"] else []) + [_go("options", "Options", "think"), _go("leave", "Leave the game", "leave", "This run ends here" if game.seats.size() < 2 else "The others go on without you")]
+		"pause": return [_go("resume", "Resume", "strike", "" if Net.mode == "solo" else "The others haven't stopped")] + ([_go("players", "Players", "welcome", "Who is here, and who you'd rather not hear")] if Net.mode in ["host", "client"] else []) + [_go("options", "Options", "think"), _go("leave", "Quit to menu", "leave", "This run ends here" if game.seats.size() < 2 else "The others go on without you")]
 		"players":
 			var a := []; var ids: Array = game.seats.keys(); ids.sort()
-			for q in ids: if q != Net.id(): var s: Dictionary = game.seats[q]; a.append({id = "hear:%s" % s.uid, text = "Hear " + s.name.left(10), kind = "check", pose = "think", note = "Off, and you won't hear them. Their line is %s%s" % [["silent", "poor", "fair", "good"][Net.bars(game.heroes[q].line) if game.heroes.has(q) else 3], ", %d ms there and back" % roundi(Net.ping * 1000.) if q == 1 and Net.ping > 0. else ""], get = func(): return not Net.voice.hushed.has(s.uid), put = func(on): Net.voice.hush(s.uid, not on)}); if Net.is_host(): a.append(_go("out:%d" % q, "Show %s out" % s.name.left(8), "strike", "They can't come back to this game"))
-			if Net.mode == "host" and not Net.here: a.append({id = "public", text = "Open to all", kind = "check", pose = "welcome", note = "Whether strangers find this game on the list", get = func(): return Net.public, put = func(on): Net.set_public(on)})
+			for q in ids: if q != Net.id(): var s: Dictionary = game.seats[q]; a.append({id = "hear:%s" % s.uid, text = "Voice: " + s.name.left(8), kind = "check", pose = "think", note = "Off, and you won't hear them. Their line is %s%s" % [["silent", "poor", "fair", "good"][Net.bars(game.heroes[q].line) if game.heroes.has(q) else 3], ", %d ms there and back" % roundi(Net.ping * 1000.) if q == 1 and Net.ping > 0. else ""], get = func(): return not Net.voice.hushed.has(s.uid), put = func(on): Net.voice.hush(s.uid, not on)}); if Net.is_host(): a.append(_go("out:%d" % q, "Kick " + s.name.left(10), "strike", "They can't come back to this game"))
+			if Net.mode == "host" and not Net.here: a.append({id = "public", text = "Public lobby", kind = "check", pose = "welcome", note = "Whether strangers find this game on the list", get = func(): return Net.public, put = func(on): Net.set_public(on)})
 			a.append(_out("Nobody else is here" if game.seats.size() < 2 else "")); return a
-		"over" when Net.is_host() and not game.candle.is_empty() and not (game.won and game.lives > 0): return [_go("to_candle", "The candle", "cheer", "Back to round %d, with the bag you had there" % game.candle.round), _go("again", "Round one", "strike", "The bags have been put back"), _go("leave", "Leave", "leave", "It goes on burning. You'll find it on the menu")]
-		"over": return ([_go("again", "Keep going" if game.won and game.lives > 0 else "Try again", "strike", "Past round ten" if game.won and game.lives > 0 else "The bags have been put back")] if Net.is_host() else []) + [_go("leave", "Leave", "leave", "" if Net.is_host() or Net.mode == "menu" else "Or wait: the host may want another go")]
+		"over" when Net.is_host() and not game.candle.is_empty() and not (game.won and game.lives > 0): return [_go("to_candle", "Checkpoint", "cheer", "Back to round %d, with the bag you had there" % game.candle.round), _go("again", "Restart", "strike", "The bags have been put back"), _go("leave", "Quit to menu", "leave", "It goes on burning. You'll find it on the menu")]
+		"over": return ([_go("again", "Continue" if game.won and game.lives > 0 else "Restart", "strike", "Past round ten" if game.won and game.lives > 0 else "The bags have been put back")] if Net.is_host() else []) + [_go("leave", "Quit to menu", "leave", "" if Net.is_host() or Net.mode == "menu" else "Or wait: the host may want another go")]
 	return []
 var _typed := ""
 var _caret := 0               # which letter of the field one is at
@@ -87,7 +93,7 @@ func _look() -> void:
 	Sfx.play("merged" if g.size() > _games.size() else "tick", null, .5); _games = g; again()
 func open(p: String) -> void:
 	visible = true; page = p; items = _pages(p); at = 0; typing = false; _age = 0.; _busy = 0.; _notes = 0; _jolt = 1.; _drag = -1; _kick.clear(); for i in items: _kick.append(0.)
-	_title = {main = "Overpacked", candle = "Go on", host = "Host", join = "Join", options = "Options", voice = "Voices", controls = "Controls", players = "Players", pause = "Paused", over = "Claimed" if p == "over" and game.won and game.lives > 0 else "Unclaimed"}[p]; _knight.take(["porter", "queue", "ember", "splitter", "corkscrew"].pick_random()); _pose()
+	_title = {main = "Overpacked", candle = "Go on", host = "Host", join = "Join", options = "Options", audio = "Audio", video = "Video", effects = "Effects", input = "Controls", voice = "Voice", controls = "Keys", players = "Players", pause = "Paused", over = "Claimed" if p == "over" and game.won and game.lives > 0 else "Unclaimed"}[p]; _knight.take(["porter", "queue", "ember", "splitter", "corkscrew"].pick_random()); _pose()
 	if p == "main" and _greeted: _notes = 99; _age = .5
 	if p == "join": _look(); if not Net.args.has("lab"): var found := Net.code_in(DisplayServer.clipboard_get()); if found != "": _typed = found; items = _pages(p); at = 1; _jolt = 1.   # somebody sent it: only Join is left to press
 	if p == "host": Net.warm()
@@ -130,7 +136,7 @@ func _act(id: String) -> void:
 		"solo": game.resume = {}; Net.solo()
 		"join_page": _games = []; open("join")
 		"join": Net.join(_typed)
-		"options", "main", "voice", "controls", "players": open(id)
+		"options", "main", "audio", "video", "effects", "input", "voice", "controls", "players": open(id)
 		"quit": Net.quit()
 		"resume": game.pause(false)
 		"leave": Net.leave("")
@@ -144,14 +150,17 @@ func _slide(d: float) -> void:
 	var f := clampf(inverse_lerp(it.from, it.till, it.get.call()) + d, 0., 1.); _set_slider(at, f)
 func _set_slider(i: int, f: float) -> void:
 	var it: Dictionary = items[i]; var was: float = it.get.call(); it.put.call(lerpf(it.from, it.till, f)); if absf(was - it.get.call()) > .012 * (it.till - it.from): Sfx.play("tick", null, 1., pow(2., floorf(f * 14.) / 12.)); _kick[i] = maxf(_kick[i], .5)
+## Back on the page one came from, on the choice that led away from it.
+func _find(id: String) -> void: for i in items.size(): if items[i].id == id: at = i; _pose()
 func back() -> void:
 	if typing: typing = false; Net.keep_player(); Sfx.play("toggle"); return
 	match page:
 		"join", "host", "candle":
 			Sfx.play("back"); if Net.busy: Net.leave("")
 			open("main")
-		"options": Sfx.play("back"); open("pause" if game.paused else "main"); return
-		"voice", "controls": Sfx.play("back"); open("options"); return
+		"options": Sfx.play("back"); open("pause" if game.paused else "main"); _find("options"); return
+		"audio", "video", "effects", "input": var was := page; Sfx.play("back"); open("options"); _find(was); return
+		"voice", "controls": var was := page; Sfx.play("back"); open("audio" if was == "voice" else "input"); _find(was); return
 		"players": Sfx.play("back"); open("pause"); return
 		"pause": Sfx.play("back"); game.pause(false)
 ## The cross or the stick. In a field it turns the letters like a lock: up and down for the letter, left and right along them, and right past the last for one more.
@@ -178,7 +187,7 @@ func bad() -> void: Sfx.play("bad"); _jolt = 1.; if at < _kick.size(): _kick[at]
 func _input(e: InputEvent) -> void:
 	if not visible or _busy > 0.: return
 	if e is InputEventMouseMotion:
-		if _drag >= 0: _set_slider(_drag, clampf((e.position.x - _hits[_drag].position.x - 82.) / 92., 0., 1.))
+		if _drag >= 0: _set_slider(_drag, clampf((e.position.x - _hits[_drag].position.x - BAR - 2.) / 92., 0., 1.))
 		else: for i in _hits.size(): if _hits[i].has_point(e.position) and i != at and i < items.size(): pick(i)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if not e.pressed: _drag = -1; return
@@ -186,7 +195,7 @@ func _input(e: InputEvent) -> void:
 			if not _hits[i].has_point(e.position): continue
 			if i != at: pick(i)
 			if typing and items[i].kind == "field": _caret = clampi(roundi((e.position.x - _hits[i].position.x - 71.) / 12.), 0, str(items[i].get.call()).length()); _t = 0.; get_viewport().set_input_as_handled(); return
-			if items[i].kind == "slider": _drag = i; _set_slider(i, clampf((e.position.x - _hits[i].position.x - 82.) / 92., 0., 1.))
+			if items[i].kind == "slider": _drag = i; _set_slider(i, clampf((e.position.x - _hits[i].position.x - BAR - 2.) / 92., 0., 1.))
 			else: press()
 			get_viewport().set_input_as_handled(); return
 	elif e is InputEventJoypadButton and e.pressed:
@@ -238,7 +247,7 @@ func _process(dt: float) -> void:
 	var land := int(_age * 15.) ; if page == "main" and _notes < _title.length() and land > _notes: _notes += 1; Sfx.play("cut", null, .8, pow(2., [0, 3, 7, 10, 12, 10, 7, 15, 14, 19][(_notes - 1) % 10] / 12.)); _jolt = maxf(_jolt, .3)
 	if page == "join": _ask_in -= dt; if _ask_in <= 0.: _look()
 	if Net.notice != _said: _said = Net.notice; if _said != "" and not Net.busy and Net.coming_back == 0: bad()
-	var col: Array = {main = ["scarf", "plum2", "gold"], host = ["coral", "plum2", "teal"], candle = ["gold", "navy", "scarf"], voice = ["teal", "plum2", "gold"], controls = ["plum", "navy", "gold"], players = ["teal", "plum2", "scarf"], join = ["teal", "navy", "scarf"], options = ["gold", "coral", "plum"], pause = ["plum", "plum2", "gold"], over = ["gold", "scarf", "teal"] if game.won and game.lives > 0 else ["plum2", "navy", "scarf"]}[page]; var m: ShaderMaterial = _back.material
+	var col: Array = {main = ["scarf", "plum2", "gold"], host = ["coral", "plum2", "teal"], candle = ["gold", "navy", "scarf"], voice = ["teal", "plum2", "gold"], audio = ["teal", "navy", "gold"], video = ["coral", "plum2", "gold"], effects = ["scarf", "navy", "gold"], input = ["plum", "navy", "teal"], controls = ["plum", "navy", "gold"], players = ["teal", "plum2", "scarf"], join = ["teal", "navy", "scarf"], options = ["gold", "coral", "plum"], pause = ["plum", "plum2", "gold"], over = ["gold", "scarf", "teal"] if game.won and game.lives > 0 else ["plum2", "navy", "scarf"]}[page]; var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("one", Look.steady(col[0], 1)); m.set_shader_parameter("two", Look.steady(col[1], 0 if col[1] in ["plum2", "navy"] else 1)); m.set_shader_parameter("three", Look.steady(col[2], 1)); m.set_shader_parameter("ink", Look.ink()); m.set_shader_parameter("size", S); m.set_shader_parameter("t", _t); m.set_shader_parameter("jolt", _jolt); m.set_shader_parameter("see", 1. if game.phase != game.MENU else 0.)
 	var slam := maxf(0., 1. - _age * 5.); _knight.position = Vector2(S.x - 262. + slam * slam * 260. + _jolt * 4., S.y - 262.).round(); _front.queue_redraw()
 	# The string that points
@@ -254,25 +263,26 @@ func _process(dt: float) -> void:
 func _draw_front() -> void:
 	var S := size; var ink := Look.ink(); var on := _front; var boil := _t if game.flashes else 0.; _hits.resize(items.size())
 	var k := 5 if page == "main" else 4; var many := items.size() > 9; var y0 := (88. if items.size() < 7 else 77.) if page == "main" else 61. if many else 74.; Cut.word(on, Vector2(14 + _jolt * 3., 30 if page == "main" else 28), _title, k, 7. + _title.length(), clampf(_age * 15. / (_title.length() + 3), 0., 1.) if page == "main" else clampf(_age * 5., 0., 1.), floorf(_t * 3.) * .1 if game.flashes else 0., -.05)
-	var step := minf(27., (S.y - y0 - (34. if many else 40.)) / maxf(1., items.size())); var small := step < 24.
+	var step := minf(29., (S.y - y0 - (34. if many else 40.)) / maxf(1., items.size())); var small := step < 27.
 	for i in items.size():
-		var it: Dictionary = items[i]; var mine := i == at; var kk: float = _kick[i]; var come := clampf(_age * 6. - i * .35, 0., 1.); come = 1. - pow(1. - come, 3.); var p := Vector2(24 + i * 5 + kk * (17. if it.kind != "slider" else 0.) - (1. - come) * 260. + (randf_range(-3, 3) if kk < 0. else 0.), y0 + i * step); var turn := -.045 + (.035 if i % 2 else -.02) + (.02 * sin(_t * 9.) * float(mine and game.flashes)); var size_ := 3 if mine and not small else 2; var words: String = it.text; var w := words.length() * (5. * size_ + 4.) + 26.; var tall := 23. if mine and not small else 17.
-		if it.kind == "slider": w = 186.
-		elif it.kind == "check": w = maxf(w + 34., 150.)
-		elif it.kind == "cycle": w = maxf(182., 90. + (str(it.get.call()).length() * 12. if str(it.get.call()).length() < 9 else minf(30., str(it.get.call()).length()) * 6. + 6.))
+		var it: Dictionary = items[i]; var mine := i == at; var kk: float = _kick[i]; var come := clampf(_age * 6. - i * .35, 0., 1.); come = 1. - pow(1. - come, 3.); var p := Vector2(24 + (i * 5 if it.kind in ["go", "field"] and page in ["main", "pause", "options", "host", "join", "candle", "over"] else 4) + kk * (17. if it.kind != "slider" else 0.) - (1. - come) * 260. + (randf_range(-3, 3) if kk < 0. else 0.), y0 + i * step); var turn := (-.045 + (.035 if i % 2 else -.02) if step >= 27. and it.kind in ["go", "field"] else -.02) + (.012 * sin(_t * 9.) * float(mine and game.flashes)); var size_ := 3 if mine and not small else 2; var words: String = it.text; if it.kind != "go": size_ = 2
+		var w := words.length() * (5. * size_ + 4.) + 26.; var tall := 23. if mine and not small and it.kind == "go" else 17.
+		if it.kind == "slider": w = BAR + 106.
+		elif it.kind == "check": w = BAR + 58.; tall = 17.
+		elif it.kind == "cycle": w = maxf(BAR + 106., BAR + 10. + (str(it.get.call()).length() * 12. if str(it.get.call()).length() < 9 else minf(30., str(it.get.call()).length()) * 6. + 6.))
 		elif it.kind == "field": w = maxf(174., 68. + (str(it.get.call()).length() + 2) * 13.)
 		Cut.tag(on, p, w, tall, turn, Cut.c("pale") if mine else ink, ink if mine else Cut.c("pale"), Cut.c("gold" if not mine else "teal") if mine else Color(ink, .35), Vector2(4, 4) if mine else Vector2(2, 2)); _hits[i] = Rect2(p + Vector2(-2, -tall / 2. - 3), Vector2(w + 8, tall + 6))
 		if it.kind == "go" and mine: Cut.word(on, p + Vector2(17, 0), words, size_, i * 13. + page.length(), 1., boil + .01 if game.flashes else 0., turn)
 		else: on.draw_set_transform(p.round(), turn); Px.write(on, Vector2(17, -5), words, ink if mine else Cut.c("pale"), 2); on.draw_set_transform(Vector2.ZERO)
 		match it.kind:
 			"slider":
-				var f := inverse_lerp(it.from, it.till, it.get.call()); on.draw_set_transform(p.round(), turn); for j in 14: var full := j / 14. < f; var hh := 4. + j * .75; on.draw_rect(Rect2(84 + j * 6.6, 6 - hh, 5, hh), (Cut.c("scarf") if mine else Cut.c("gold")) if full else Color(ink if mine else Cut.c("pale"), .25))
+				var f := inverse_lerp(it.from, it.till, it.get.call()); on.draw_set_transform(p.round(), turn); for j in 14: var full := j / 14. < f; var hh := 4. + j * .75; on.draw_rect(Rect2(BAR + 4. + j * 6.6, 6 - hh, 5, hh), (Cut.c("scarf") if mine else Cut.c("gold")) if full else Color(ink if mine else Cut.c("pale"), .25))
 				on.draw_set_transform(Vector2.ZERO)
 			"cycle":
-				var v := str(it.get.call()); var short := v.length() < 9; on.draw_set_transform(p.round(), turn); on.draw_rect(Rect2(90, -7, w - 98, 14), Color(ink if mine else Cut.c("pale"), .16)); Px.write(on, Vector2(96, -5 if short else -2), v.left(30), ink if mine else Cut.c("pale"), 2 if short else 1)
-				if mine: for q in [[87., -4.], [w - 5., 4.]]: on.draw_colored_polygon(PackedVector2Array([Vector2(q[0], -5), Vector2(q[0], 5), Vector2(q[0] + q[1], 0)]), Cut.c("scarf"))
+				var v := str(it.get.call()); var short := v.length() < 9; on.draw_set_transform(p.round(), turn); on.draw_rect(Rect2(BAR + 10., -7, w - BAR - 18., 14), Color(ink if mine else Cut.c("pale"), .16)); Px.write(on, Vector2(BAR + 16., -5 if short else -2), v.left(30), ink if mine else Cut.c("pale"), 2 if short else 1)
+				if mine: for q in [[BAR + 7., -4.], [w - 5., 4.]]: on.draw_colored_polygon(PackedVector2Array([Vector2(q[0], -5), Vector2(q[0], 5), Vector2(q[0] + q[1], 0)]), Cut.c("scarf"))
 				on.draw_set_transform(Vector2.ZERO)
-			"check": Cut.word(on, p + Vector2(w - 42, -w * .03), "On" if it.get.call() else "Off", 2, 3. if it.get.call() else 9.)
+			"check": Cut.word(on, p + Vector2(w - 42, -w * .02), "On" if it.get.call() else "Off", 2, 3. if it.get.call() else 9.)
 			"field":
 				var v: String = it.get.call(); on.draw_set_transform(p.round(), turn); on.draw_rect(Rect2(69, -7, w - 77, 14), Cut.c("gold") if mine and typing else Color(ink if mine else Cut.c("pale"), .16)); Px.write(on, Vector2(73, -5), v if v != "" or typing else "-----", ink if mine else Cut.c("pale"), 2)
 				if mine and typing and fmod(_t, .5) < .3:   # a block after the last letter, a line before any other; with a controller it lies under the letter that turns

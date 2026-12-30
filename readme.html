@@ -72,9 +72,9 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 
 <section role="tabpanel" id="state" aria-labelledby="t-state">
 <h1>Where the game is</h1>
-<p class="lead">Overpacked is a co-op backpack battler and 3D platformer for one to four players. You pack a bag, then fight rounds of feral lost luggage with whatever is in it. Version 0.19.0 can be played from the first round to the last boss. Playing together on two computers is still untested.</p>
+<p class="lead">Overpacked is a co-op backpack battler and 3D platformer for one to four players. You pack a bag, then fight rounds of feral lost luggage with whatever is in it. Version 0.20.0 can be played from the first round to the last boss. Playing together on two computers is still untested.</p>
 <table class="facts">
-<tr><th scope="row">Version</th><td>0.19.0, 29 December 2026: evenings between the rounds, a skill tree, gentler impact frames. It can't join games of 0.18.0 or older.</td></tr>
+<tr><th scope="row">Version</th><td>0.20.0, 30 December 2026: two shops, a practice dummy, clearer menus, a window of any size, signs to read, a spear. It can't join games of 0.19.0 or older.</td></tr>
 <tr><th scope="row">Get it</th><td><a href="https://akatona.itch.io/overpacked">itch.io</a> (Windows), <a href="https://github.com/frkatona/overpacked">source on GitHub</a></td></tr>
 <tr><th scope="row">Made with</th><td>Godot 4.7, Blender, and Epic Online Services for playing together</td></tr>
 <tr><th scope="row">More detail</th><td><a href="README.md">README.md</a> for controls, how things work and every test; <a href="UPPER-ROOM.md">UPPER-ROOM.md</a> for the arcade's design</td></tr>
@@ -89,31 +89,34 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 <h2>What's in it</h2>
 <div class="shots">
 <figure><img src="screenshots/high_line_a_arch.png" alt="The yard from above, with the high line crossing it on an iron arch"><figcaption>The yard, with the high line crossing over it.</figcaption></figure>
-<figure><img src="screenshots/evening_yard.png" alt="The yard at dusk, with the clerk and Mrs. Stamps at their counters between two buildings"><figcaption>The evening before a round.</figcaption></figure>
+<figure><img src="screenshots/evening_yard.png" alt="The yard at dusk, with the two shops open, their neon signs lit"><figcaption>The evening before a round, with both shops open.</figcaption></figure>
+<figure><img src="screenshots/dummy.png" alt="The knight in front of a punching machine with a face, and a screen behind it that shows the last hit and the damage a second"><figcaption>The practice dummy and its screen.</figcaption></figure>
+<figure><img src="screenshots/fourth.png" alt="A stage with a possum, a hen and a hound of rubber, and beside them somebody in a goat costume with a flute"><figcaption>Mr. Loomis, not being here, in the band.</figcaption></figure>
 <figure><img src="screenshots/skills.png" alt="The skill tree: four drawers with six forms each, some of them filled in"><figcaption>Your file: four drawers of skills.</figcaption></figure>
 <figure><img src="screenshots/packing_links.png" alt="The packing table, with dashed frames round the items that would help the sword"><figcaption>The packing table, showing what would help the sword.</figcaption></figure>
 <figure><img src="screenshots/choir_loft_a_hens.png" alt="The Henarmonium, two rows of hens over a drawing of piano keys"><figcaption>The Henarmonium, in the Choir Loft.</figcaption></figure>
 </div>
 <ul>
-<li><b>Evenings.</b> Between rounds nothing attacks and the whole map is open. Mrs. Stamps sells and packs, Mr. Loomis has the skill tree, and a bell starts the round. Three of 24 lost things lie about each time.</li>
+<li><b>Evenings.</b> Between rounds nothing attacks and the whole map is open. Two shops open their gates: Items, with Mrs. Stamps, and Skills, with Mr. Loomis. A practice dummy shows what your moves are worth and hits back, and a bell starts the round. Three of 24 lost things lie about each time.</li>
 <li><b>Skills.</b> 24 in four branches: crowds, standing firm, getting about, and good company. A point for every round won, and taking one back is free.</li>
-<li><b>Packing.</b> 35 items that work on what they touch, twins that press into better ones, swapping places, 14 places to set things aside, and stitches that sew on more room.</li>
-<li><b>Fighting.</b> Swings timed to a beat, parries, clasps that burst, four grips with their own combos, attacks in the air by direction, and seven finishers.</li>
+<li><b>Packing.</b> 36 items that work on what they touch, twins that press into better ones, swapping places, 14 places to set things aside, and stitches that sew on more room.</li>
+<li><b>Fighting.</b> Swings timed to a beat, parries, clasps that burst, four grips with their own combos, attacks in the air by direction, and seven finishers. A dash is a roll on the ground and a dart in the air.</li>
 <li><b>Bosses.</b> The Wardrobe in round 5, a last fight in three acts, and a lion that turns into two.</li>
 <li><b>Places.</b> The yard and the station under it, two streets, a shrine that saves your place, a railway you can drive, and an arcade with three rooms. All of them are on the <a href="#map">map</a>.</li>
-<li><b>The arcade.</b> Whack-a-mole, ski ball, a claw, a kangaroo beat 'em up for four, a 48-metre Rube Goldberg ski ball slope, five overbuilt classics, and six instruments everybody can hear.</li>
+<li><b>The arcade.</b> Whack-a-mole, ski ball, a claw, a kangaroo beat 'em up for four, a 48-metre Rube Goldberg ski ball slope, five overbuilt classics, and six instruments everybody can hear. When the yard is empty, Mr. Loomis joins the band there in a goat costume.</li>
+<li><b>Signs.</b> E beside one shows what it says in large letters.</li>
 <li><b>Story.</b> Dell, Mr. Loomis, Mrs. Stamps and the Wardrobe, in typed-out conversations between rounds.</li>
 <li><b>Playing together.</b> Public or code-only games through Epic, voice chat, a new host when the old one is gone, and a way back in after a crash.</li>
-<li><b>Controls.</b> Keyboard and mouse or a controller. The prompts follow whichever was used last.</li>
+<li><b>Controls.</b> Keyboard and mouse or a controller. The prompts follow whichever was used last, and either works in every menu. The window can be any size.</li>
 </ul>
 
 <h2>What has been tested</h2>
 <p>Every test listed here was run by a program, on one PC.</p>
 <div class="scroll"><table>
-<thead><tr><th scope="col">Passed for 0.19.0</th><th scope="col">Passed earlier, not repeated since</th><th scope="col">Not tested yet</th></tr></thead>
+<thead><tr><th scope="col">Passed for 0.20.0</th><th scope="col">Passed earlier, not repeated since</th><th scope="col">Not tested yet</th></tr></thead>
 <tbody><tr>
-<td><ul><li>Packing, menus and prompts</li><li>Rounds, the last fight, the wardrobe and the shrine, played alone</li><li>Yard, station, trains, Wednesday and Thursday</li><li>Most of the arcade, and most of the Choir Loft</li><li>The evening, every skill, and every place a lost thing can lie</li><li>Feet that keep up with the ground while blocking or swinging</li><li>The sword-timing tests</li><li>Signing in to Epic, opening a game and finding it by code</li><li>Three copies on one PC: an evening together, the host leaving during one, the streets, the kangaroos, and the shared shrine candle</li></ul></td>
-<td><ul><li>Three copies in the arcade's race, the band and the long ski ball slope</li><li>Full plays of the five Upper Room games</li></ul></td>
+<td><ul><li>Packing, menus and prompts</li><li>Rounds, the last fight, the wardrobe and the shrine, played alone</li><li>Yard, station, trains, Wednesday and Thursday</li><li>The arcade and the Choir Loft, with every chord of the Washing Line</li><li>The evening, both shops, every skill, and every place a lost thing can lie</li><li>The dummy: its numbers, blocking, parrying, and being beaten by it</li><li>Every sign, the roll, the spear, the balls, and Mr. Loomis's way to the stage</li><li>Feet that keep up with the ground while blocking or swinging</li><li>The sword-timing tests</li><li>Signing in to Epic, opening a game and finding it by code</li><li>Three copies on one PC: an evening together, the host leaving during one, the dummy's screens, Mr. Loomis in the band, the streets, the kangaroos, the race, the band, and the shared shrine candle</li></ul></td>
+<td><ul><li>Three copies at the long ski ball slope</li><li>Full plays of the five Upper Room games</li></ul></td>
 <td><ul><li>Two real PCs joined through Epic</li><li>Two people talking, or a real microphone</li><li>A real controller</li><li>People playing, so whether it's fun, fair or too hard. With skills a simple bot won 6 games in 8, against 2 in 8 without, so it may now be too easy</li><li>The instruments judged by ear</li><li>Building the game from a fresh copy of the GitHub source</li></ul></td>
 </tr></tbody></table></div>
 
@@ -135,7 +138,7 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 <ul>
 <li><b>Friends against luggage.</b> Co-op for one to four, in rounds, with swords, shields and a bag to pack.</li>
 <li><b>An 8-bit mystery.</b> Heavy outlines, flat figures and loud colour schemes that change with the rounds. You chose this over six other looks.</li>
-<li><b>Loud menus.</b> Cut paper, lots of feedback, little distorted jingles.</li>
+<li><b>Loud menus, plain words.</b> Cut paper, lots of feedback, little distorted jingles; but every option has its usual name, and says what it does.</li>
 <li><b>Absurd and literary.</b> Characters after types from American fiction. The boss is mostly serious, and funniest when it has read too much.</li>
 <li><b>Fast fights, slow evenings.</b> The fights stay quick and in one place. Between them there's time and a reason to wander.</li>
 <li><b>Fighting has a rhythm.</b> Timing and direction are rewarded, and hammering away still works.</li>
@@ -156,7 +159,7 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 </ol>
 
 <h2>A big map and a small fight</h2>
-<p>You asked how to bring the two together, and chose the quiet walk between rounds. It's in 0.19.0 as <b>the evening</b>. The other four ideas aren't built, and could still be added to it:</p>
+<p>You asked how to bring the two together, and chose the quiet walk between rounds. It came in 0.19.0 as <b>the evening</b>, and 0.20.0 gave it shops and a dummy. The other four ideas aren't built, and could still be added to it:</p>
 <ul>
 <li><b>Fights that move.</b> A round breaks into three short fights in different places, with a sprint between them.</li>
 <li><b>A round on the train.</b> The fight stays as tight as a carriage while the high line goes by.</li>
@@ -167,7 +170,7 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 <h2>Yours to decide</h2>
 <ul>
 <li><b>The name.</b> "Overpacked" is a working title and hasn't been checked against other games.</li>
-<li><b>Knees and elbows.</b> Your rule for all games is that characters get IK with pole constraints. These are made of stiff parts without knees or elbows, from before that rule. They could stay an exception, as part of the look, or be rebuilt.</li>
+<li><b>Knees and elbows.</b> Your rule for all games is that characters get IK with pole constraints. Mr. Loomis's goat is the first here to have them, in Blender and in the game. The knight, the luggage and everybody else are stiff parts without knees or elbows, from before that rule. They could stay an exception, as part of the look, or be rebuilt.</li>
 <li><b>Epic clients.</b> Five of your games share one. Giving each its own would keep a problem in one from reaching the others.</li>
 <li><b>Bigger, or finished?</b> The map has grown with nearly every version. The next step could be another place, or balance and polish for what's there.</li>
 </ul>
@@ -179,7 +182,7 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 <section role="tabpanel" id="map" aria-labelledby="t-map" hidden>
 <h1>The map</h1>
 <figure><a href="concepts/map/map.png"><img src="concepts/map/map.png" alt="Three plans: the whole railway, which makes a figure of eight; the round yard with its platforms; and Wednesday and Thursday side by side with the track between them"></a>
-<figcaption><b>Figure 1.</b> Overpacked 0.19.0 from above, drawn from the game's own files. (a) The whole railway. (b) The yard, with one station below it and one above. (c) Thursday, left, and Wednesday, right. The winter clearing isn't shown, because it's 100 m up, out of sight. Neither is the train's short way round, which happens in the dark.</figcaption></figure>
+<figcaption><b>Figure 1.</b> Overpacked 0.20.0 from above, drawn from the game's own files. (a) The whole railway. (b) The yard, with one station below it and one above. (c) Thursday, left, and Wednesday, right. The winter clearing isn't shown, because it's 100 m up, out of sight. Neither is the train's short way round, which happens in the dark.</figcaption></figure>
 <figure><a href="concepts/map/map-jubilee.png"><img src="concepts/map/map-jubilee.png" alt="Floor plan of the three arcade rooms, with nineteen numbered things to play or use"></a>
 <figcaption><b>Figure 2.</b> Deacon Possum's, behind Thursday's dead end. Numbers mark where you stand.</figcaption></figure>
 
@@ -187,7 +190,7 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 <div class="scroll"><table>
 <thead><tr><th scope="col">Place</th><th scope="col">What's there</th><th scope="col">How to get there</th></tr></thead>
 <tbody>
-<tr><th scope="row">The yard</th><td>Where most rounds are fought. Eight platforms, a turning ring, three bounce pads, the shrine on its hill and the small wardrobe by the fence. In the evenings, Mrs. Stamps's counter and Mr. Loomis's files.</td><td>You start here</td></tr>
+<tr><th scope="row">The yard</th><td>Where most rounds are fought. Eight platforms, a turning ring, three bounce pads, the shrine on its hill and the small wardrobe by the fence. Two of the platforms are shops, open in the evenings, with the practice dummy beside them. The generator outside the fence is where the power lines end.</td><td>You start here</td></tr>
 <tr><th scope="row">Tuesday</th><td>The station under the yard, with levers for the train.</td><td>Escalator, or trunk <b>a</b> from the water tank</td></tr>
 <tr><th scope="row">Wednesday</th><td>A street with two houses, and a farm with grain bins you can climb. Rounds 4 and 8.</td><td>Trestle, or train</td></tr>
 <tr><th scope="row">Thursday</th><td>A slightly creepy street. Rounds 7 and 9.</td><td>Crossing from Wednesday, or trunk <b>f</b> behind the red house</td></tr>
@@ -203,13 +206,64 @@ figcaption { font-size: .93rem; color: var(--soft); margin-top: .6em; max-width:
 
 <section role="tabpanel" id="prompts" aria-labelledby="t-prompts" hidden>
 <h1>Your prompts</h1>
-<p class="lead">41 prompts, word for word, newest first. Times are Eastern.</p>
+<p class="lead">47 prompts, word for word, newest first. Times are Eastern.</p>
 <ul>
 <li>One street address is left out, because this page is in a public repository's folder.</li>
 <li>No prompt was found for 0.17.1, which made online play smoother. On the evening it was made you asked three of your other games for "5 ways to make the user experience smoother", so this game's request was probably much the same.</li>
 <li>Commands such as switching models are left out.</li>
 </ul>
+<h2 class="day">30 December 2026</h2>
+<article class="prompt small">
+<p class="meta">12:28 PM</p>
+<blockquote>yes.  Also add very concise bullet points for each update as a changelog to the itch page</blockquote>
+<p class="led">Led to: 0.20.0 on GitHub and itch, with a changelog on the page</p>
+</article>
+<article class="prompt">
+<p class="meta">11:13 AM, with a picture of The Roll</p>
+<blockquote>it can be very hard to read the signs sometimes, even when close.  Make a 'press e to read' prompt which shows their text on screen
+
+when nobody is the main part of town but at least one person is in the chuck-e-cheese, have the mr. loomis walk out of a staff door in the back with the body of a costume like he's the fourth member of the animatronic band and put on a matching helmet as he gets on stage to prepare to play his flute with the band
+
+have walking int he ball pit kick up some ball sprites with a sound effect</blockquote>
+<p class="led">Led to: 0.20.0, signs to read, Mr. Loomis in the band, the balls</p>
+</article>
+<article class="prompt">
+<p class="meta">11:05 AM</p>
+<blockquote>keep the current dash animation for air dashing, but have grounded dashes use a rolling animation (with I-frames if not already true).  Also add a melee weapon with longer range, like a spear</blockquote>
+<p class="led">Led to: 0.20.0, the roll and The Boathook</p>
+</article>
+<article class="prompt">
+<p class="meta">11:04 AM</p>
+<blockquote>for the instruments like the henarmonium and possums tail, use icons instead of text where possible.  Also let scrolling during the possum's tail control the mouse sensitivity (just for that instrument)
+
+For the washing line, add several mode-mixed chords in a layer above the diatonic major scale chords, and allow modifier keys during a chord selection to add extensions (e.g., shift = 7, alt = 9, alt + shift = b9, etc.)</blockquote>
+<p class="led">Led to: 0.20.0, pictures at the instruments, borrowed chords and extensions</p>
+</article>
+<article class="prompt">
+<p class="meta">10:56 AM</p>
+<blockquote>let the user use the mouse or keys to navigate all menus (the pause menu appears to not show the mouse)
+
+give the bounce pad some minor vfx to let it stand out and have it glow and throw leaves into the air when someone uses it
+
+mr. loomis should have a 3d desk in the 3d world like mrs stamps.  And try to give them a little more room.  Perhaps instead of new stands, two of the existing neighboring buildings in that area should be repurposed into shops with the gates pulled down during combat and "open" neon signs turned off, with the gates opened and the signs on between rounds.  And make a concise, clear, visual indicator what each shop is for...maybe the shops are called "items" and "skills" with different, kitschy fonts
+
+Add a practice dummy to just the peaceful version of the town for players to test their moves and see the damage.  The dummy should evoke an arcade punching machine, with screens behind it showing each players (1) most recent damage instance value dealt to it and (2) a rolling damage per second value measured between the most recent damage instance and 2 seconds earlier.  Let the dummy strike occasionally so players can test their blocks as well.  Let players die in the peaceful town, but instantly respawn them with no consequence other than the dummy announcing some puerile taunt and one of the shop keepers making a pitying remark
+
+Try to add a slider for the extent of the camera-space dots effect.  And be straightforward with how things are named in the menus, using the same terminology for the effects that developers would use (but I like the explainer text in the bottom right for each option)
+
+Also, let the user resize the window and update the resolution dynamically.
+
+Also, the options in the pause menu are a bit cluttered, even covering each other a bit when they are enlarged from being active.  Perhaps do more separating of the options into more conventional sub-menus
+
+Also, the telephone/power line cables stop suddenly coming from the creepy area to the main area, but I'd like them to make sense in the world, maybe connecting to a generator</blockquote>
+<p class="led">Led to: 0.20.0, the shops, the dummy, the menus and the rest</p>
+</article>
 <h2 class="day">29 December 2026</h2>
+<article class="prompt small">
+<p class="meta">10:15 PM</p>
+<blockquote>push to github and itch</blockquote>
+<p class="led">Led to: 0.19.0 on GitHub and itch</p>
+</article>
 <article class="prompt">
 <p class="meta">6:56 PM</p>
 <blockquote>what existing games does this game look like?</blockquote>

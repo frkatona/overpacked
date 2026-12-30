@@ -14,6 +14,7 @@ var _mouse := Vector2.ZERO
 var _t := 0.
 var _pops := {}
 var ready_on := false
+var _keys := false           # the arrows are pointing, and not the mouse
 var _links := []            # what does something for what I point at: {name, r: Rect2, out, into, now}
 var _scraps := Cut.Scraps.new()
 var _shake := 0.
@@ -42,7 +43,7 @@ func _process(dt: float) -> void:
 	var heard := int(_quip_age * 34.); _quip_age += dt; if _quip != "" and heard < _quip.length() and int(_quip_age * 34.) > heard and heard % 2 == 0 and _quip[heard] != " ": Sfx.play("v_stamps", null, .55, pow(2., (_quip.unicode_at(heard) % 7 - 3) / 26.)); _her.syllable()
 	_her.talking = _quip != "" and _quip_age < 3. + _quip.length() / 34.; if not _her.talking: _her.feel("stern")
 	if Hands.pad: _mouse = (_mouse + Hands.stick(true) * dt * 190.).clamp(Vector2(4, 4), size - Vector2(4, 4))
-	_t += dt; _stamp += dt; _shake = maxf(0., _shake - dt * 4.); _scraps.step(dt); queue_redraw(); _back.material.set_shader_parameter("size", size); _back.material.set_shader_parameter("t", _t * .6); _back.material.set_shader_parameter("jolt", _shake * .5)
+	_t += dt; _stamp += dt; _shake = maxf(0., _shake - dt * 4.); _scraps.step(dt); queue_redraw(); _back.set_anchors_preset(Control.PRESET_TOP_LEFT); _back.position = -position; _back.size = get_parent().size; _back.material.set_shader_parameter("size", _back.size); _back.material.set_shader_parameter("t", _t * .6); _back.material.set_shader_parameter("jolt", _shake * .5)
 	var now := ""; for n in _spots: if _in(n): now = n
 	if pack() and now == "":
 		var t: Variant = pack().at(cell_at(_mouse))
@@ -58,14 +59,28 @@ func _where() -> Vector2i: return Vector2i(((_mouse - _grab - _origin()) / C).ro
 
 func _gui_input(e: InputEvent) -> void:
 	if pack() == null: return
-	if e is InputEventMouse: _mouse = e.position
+	if e is InputEventMouse: _mouse = e.position; _keys = false
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed: _press()
 			else: _drop()
 		elif e.pressed and e.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: turn()
 		accept_event()
-func _unhandled_key_input(e: InputEvent) -> void: if visible and e.pressed and not e.echo and e.physical_keycode == KEY_R: turn(); get_viewport().set_input_as_handled()
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not visible or not e.pressed or pack() == null or game.hud.talk.on or game.hud.menu.visible: return
+	var way: Vector2i = Hands.arrow(e)
+	if way != Vector2i.ZERO: _keys = true; nudge(way)
+	elif e.echo: return
+	elif e.physical_keycode == KEY_R: turn()
+	elif e.physical_keycode == KEY_N and not ready_on: _roll()
+	elif e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		_keys = true
+		if held != null: _drop(true)
+		else:
+			_press(); if held != null and _from.kind != "pack": _first_room()
+	elif e.physical_keycode in [KEY_BACKSPACE, KEY_DELETE] and held != null: put_back(); Sfx.play("back")
+	else: return
+	get_viewport().set_input_as_handled()
 ## With a controller the hand goes from thing to thing with the cross, or anywhere with the stick, and what it has taken stays in it until it's put down.
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or not e is InputEventJoypadButton or not e.pressed or pack() == null: return
@@ -238,7 +253,7 @@ func _draw() -> void:
 	for q in [[Rect2(7, 40, 122, 186), "scarf", 1.], [Rect2(O - Vector2.ONE * 5, Vector2(Pack.W, Pack.H) * C + Vector2.ONE * 10), "gold", -1.], [Rect2(W - 131., 40, 124, 154), "teal", 1.]]: var r: Rect2 = q[0]; var e := 4. + sin(_t * 1.7 + r.position.x) * 1.5; draw_colored_polygon(PackedVector2Array([r.position + Vector2(-3, -4 - e * q[2]) + J, Vector2(r.end.x + 5, r.position.y - 4 + e * q[2]) + J, r.end + Vector2(6, 6 + e * .5) + J, Vector2(r.position.x - 5, r.end.y + 5 - e * .5) + J]), k(q[1], 1))   # a sheet of coloured paper under every panel, not quite straight
 	var head := "What have you got on you" if game.phase == game.PACK else "Pack while you wait"; Cut.word(self, Vector2(roundf(W / 2. - (head.length() * 14. - head.count(" ") * 8.) / 2.), 11) + J, head, 2, 4., 1., floorf(_t * 4.) * .1 if game.flashes else 0., .0)
 	if game.ends > 0. and game.phase == game.PACK: Px.write(self, Vector2(W / 2., 24), "Round %d in %d seconds" % [game.round_number, maxi(0, ceili(game.ends - Net.now()))], k("bad", 1), 1, 1, ink)
-	else: Hands.line(self, Vector2(W / 2., 26), ("Round %d   {take} Take   {turn} Turn   {roll} New stock   {go} Go out" if Hands.pad else "Round %d   {take} Drag   {turn} Turn   On its twin: better   On another: swap") % game.round_number, k("pale", 1), 1, ink)
+	else: Hands.line(self, Vector2(W / 2., 26), ("Round %d   {take} Take   {turn} Turn   {roll} New stock   {go} Go out" if Hands.pad else "Round %d   {take} Drag, or arrows and {yes}   {turn} Turn   On its twin: better") % game.round_number, k("pale", 1), 1, ink)
 	# The counter
 	var sx := 7.; Px.panel(self, Rect2(sx, 40, 122, 186), ink, k("coral", 1)); Px.write(self, Vector2(sx + 5, 45), "The counter", k("coral", 2)); Px.write(self, Vector2(sx + 117, 45), "%dG" % p.gold, k("gold", 2) if not _pops.has("gold") else k("bad", 1), 1, 2)
 	for i in p.offers.size():
@@ -310,7 +325,7 @@ func _draw() -> void:
 		Px.write(self, O + Vector2(Pack.W, Pack.H) * C / 2. + Vector2(0, 10), "Waiting for the others", k("pale", 2), 1, 1, ink)
 	if held != null: _show_links(held); _item(held.id, _mouse - _grab, held.turns, held.level)
 	elif over != null: _show_links(over); _card(over)
-	if Hands.pad: for q in [[ink, 0.], [k("pale", 2), 1.]]: var i: float = q[1]; draw_colored_polygon(PackedVector2Array([_mouse + Vector2(i, i * 2.4), _mouse + Vector2(12 - i * 2.4, 10 - i * .6), _mouse + Vector2(6, 10 - i * .6), _mouse + Vector2(i, 15 - i * 2.4)]), q[0])
+	if Hands.pad or _keys: for q in [[ink, 0.], [k("pale", 2), 1.]]: var i: float = q[1]; draw_colored_polygon(PackedVector2Array([_mouse + Vector2(i, i * 2.4), _mouse + Vector2(12 - i * 2.4, 10 - i * .6), _mouse + Vector2(6, 10 - i * .6), _mouse + Vector2(i, 15 - i * 2.4)]), q[0])
 	_scraps.draw(self)
 ## Where the card hides least of what it's about.
 func _aside(at: Vector2, s: Vector2) -> Vector2:

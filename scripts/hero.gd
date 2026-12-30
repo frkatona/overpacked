@@ -37,6 +37,7 @@ var _air_jumps := 0
 var _dash := 0.
 var _dash_wait := 0.
 var _dash_dir := Vector3.ZERO
+var rolls := false          # this one is a roll along the ground, and not a dart
 var _safe := 0.
 var _swing := -1.      # time into a swing, or -1
 var _combo_rest := 0.
@@ -65,6 +66,7 @@ var _claps := 0            # blows in time, for the thunder
 var _wrath := 0.           # since a parry: an answer
 var _fresh_dash := 0.      # since a dash
 var _lent := 0.            # healing on its way to friends
+var _ached := -9.          # when it last hurt
 var _kept := false         # still here, once a round
 var boons := [0., 0., 0.]   # how much longer: faster feet, faster hands, less waiting
 var _picked := false       # the player has chosen a grip, so the pack doesn't
@@ -185,7 +187,7 @@ func _string_ends(dmg: float) -> void:
 ## Something I burst hurts what is beside it.
 func popped(at: Vector3) -> void:
 	if not has("pop"): return
-	get_tree().create_timer(.13, false).timeout.connect(func(): if game.fighting() and not down: Fx.ring(game, at + Vector3.UP * .4, 2.9, "coral:2", .22); _round_blow(at, 2.9, (13. + 2. * game.round_number) * stats.all, 5., 0., ""))
+	get_tree().create_timer(.13, false).timeout.connect(func(): if game.live() and not down: Fx.ring(game, at + Vector3.UP * .4, 2.9, "coral:2", .22); _round_blow(at, 2.9, (13. + 2. * game.round_number) * stats.all, 5., 0., ""))
 func body_at() -> Vector3: return get_global_transform_interpolated().origin if mine and not aboard else global_position
 func _off() -> void: _faced = INF; if aboard: aboard = false; if mine: physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT; reset_physics_interpolation()
 func fresh(at: Vector3) -> void:
@@ -247,10 +249,12 @@ func _physics_process(dt: float) -> void:
 	if not driving(): velocity.x = lerpf(velocity.x, want.x, 1. - exp(-dt * grip)); velocity.z = lerpf(velocity.z, want.z, 1. - exp(-dt * grip))
 	# Dashing: you can't be hurt while it lasts
 	if dash_now and able and _dash_wait <= 0. and not plunging:
-		_dash = .18; _dash_wait = .56 if has("again") else .85; _fresh_dash = .95; _safe = maxf(_safe, .24); _dash_dir = (want.normalized() if want.length() > .5 else forward()); _bashed.clear(); _swing = -1.; Sfx.play("dash"); _whoosh(_dash_dir); game.did("dash", 0, 0)
+		rolls = on and not (block_down and not g.is_empty()); _dash = .3 if rolls else .18; _dash_wait = .56 if has("again") else .85; _fresh_dash = .95; _safe = maxf(_safe, .4 if rolls else .24); if rolls: stance.rolled()
+		_dash_dir = (want.normalized() if want.length() > .5 else forward()); _bashed.clear(); _swing = -1.; Sfx.play("dash"); _whoosh(_dash_dir); game.did("dash", int(rolls), 0)
 		if block_down and not g.is_empty(): _dash = .24; _dash_dir = Vector3(-sin(look), 0, -cos(look))
 	if _dash > 0.:
-		_dash -= dt; velocity = _dash_dir * 17.; yaw = atan2(-_dash_dir.x, -_dash_dir.z)
+		_dash -= dt; velocity = _dash_dir * (11.4 if rolls else 17.); if rolls and not on: velocity.y = -4.   # as far as ever, in more time
+		yaw = atan2(-_dash_dir.x, -_dash_dir.z)
 		if block_down and not g.is_empty(): blocking = true; _bash(g)
 		elif has("slip"): _slip()
 		if _dash <= 0.: velocity = _dash_dir * SPEED
@@ -282,7 +286,8 @@ func _physics_process(dt: float) -> void:
 	_board(); if not down and not aboard and Train.state(Train.felt).y > .8 and Arena.train_hits(position, Train.felt): _run_over()
 	if flung > 0. and not aboard and velocity.length() > 9. and Engine.get_physics_frames() % 3 == 0: Fx.sparks(game, position + Vector3.UP * .8, -velocity, "pale:2", 3, 7., .22, 12.)
 	if able or _swing >= 0.: _swords(dt, able)
-	if not down and game.fighting():
+	if not down and game.phase == game.PACK and hp < top_hp and Net.real() - _ached > 3.: hp = minf(top_hp, hp + top_hp * .25 * dt)   # of an evening one gets over things
+	if not down and game.live():
 		_threats()
 		if stats.regen > 0.: heal(stats.regen * dt, false)
 		_by_themselves(dt)
@@ -303,11 +308,11 @@ func _finishing(dt: float) -> void:
 	_on_floor = is_on_floor(); riding = -1; f.step(dt)
 	if position.y < -9.: _fell()
 	if f.over: fin = null; _fin_wait = Finish.WAIT; _safe = maxf(_safe, .3); _since = 0.; _long = .3; _beat_at = .28; _early = false; _landed_one = true; _combo_rest = .5; _string = -1; _swing = -1.   # and that's a beat to go on from
-	if game.fighting(): _by_themselves(dt)
+	if game.live(): _by_themselves(dt)
 	jump_now = false; attack_now = false; dash_now = false; plunge_now = false
 ## The end of a string, if there's something to end it on.
 func _finish(kind: String) -> bool:
-	if _fin_wait > 0. or aboard or not game.fighting(): return false
+	if _fin_wait > 0. or aboard or not game.live(): return false
 	var m := near(Finish.FAR[kind]); if m == null: return false
 	streak = mini(9, streak + 1); _again = false; _swing = -1.; _swing_shown = -1.; _dash = 0.; _beat_at = 0.; yaw = look; marks = {what = "time", age = 0., n = streak}; fin = Finish.start(self, kind, m.id); _string_ends(sword().dmg * 1.4); game.did("finish", Finish.ALL.find(kind), m.id | streak << 16); return true
 ## Lifts and the carousel take you along. Their movement is worked out, not felt, so it is the same for everybody.
@@ -342,7 +347,7 @@ func _board() -> void:
 func _run_over() -> void:
 	if _safe > 0.: return
 	var way := Train.heading(position, Train.felt); var hard := clampf(Train.state(Train.felt).y / 25., .3, 1.3); velocity = (way * 13. + Train.rightward(position, Train.felt) * 9.) * maxf(.6, hard) + Vector3.UP * 9. * minf(1., .5 + hard * .5); flung = 1.; plunging = false; _swing = -1.; _dash = 0.; game.shake(.5); Fx.sparks(game, position + Vector3.UP, velocity, "gold:2", 18, 15., .26, 50.); Fx.papers(game, position + Vector3.UP, velocity * .5, 6); game.impact(position + Vector3.UP, 2)
-	_safe = 1.; game.hud.say("That was the 11:40"); if game.fighting(): _lose(28. * hard)
+	_safe = 1.; game.hud.say("That was the 11:40"); if game.phase in [game.PACK, game.FIGHT]: _lose(28. * hard)
 func _find_ride() -> void:
 	riding = -1
 	if not _on_floor or aboard: return
@@ -352,7 +357,7 @@ func _find_ride() -> void:
 func _pads() -> void:
 	for p in Arena.data.pads:
 		var low: float = p.get("y", 0.); if velocity.y <= 1. and position.y - low < p.top + .12 and position.y - low > -.3 and Vector2(position.x - p.x, position.z - p.z).length() < p.r:
-			velocity.y = p.up * sqrt(stats.jump); _air_jumps = stats.jumps; plunging = false; _coyote = 0.; p.node.scale.y = .35; Sfx.play("pad", position); game.did("pad", 0, 0)
+			velocity.y = p.up * sqrt(stats.jump); _air_jumps = stats.jumps; plunging = false; _coyote = 0.; p.node.scale.y = .35; Sfx.play("pad", position); game.did("pad", 0, 0); game.arena.pads.used(position)
 func _landed(falling: float) -> void:
 	if _swing >= 0. and _move.get("air", false): _swing = -1.; _combo_rest = .45; _string = -1   # the beat stands, so it can be carried on from the ground
 	if falling < -6.: Sfx.play("land", null, clampf(-falling / 24., .3, 1.)); Fx.skirt(game, position, clampi(int(-falling * .6), 5, 14), clampf(-falling * .28, 2., 7.), clampf(-falling * .02, .22, .42))
@@ -366,7 +371,7 @@ func _landed(falling: float) -> void:
 	_move = Moves.air("down"); _since = 0.; _long = .4; _beat_at = .3; _early = false; _landed_one = not hits.is_empty(); _combo_rest = .7; _string = -1   # and that is a beat to go on from too
 func _fell() -> void:
 	_off(); velocity = Vector3.ZERO; plunging = false; position = Town.foot(seat, _side) if _side else Vector3(0, Arena.data.tower.top + .1, 0) if game.candle.is_empty() else Shrine.top_step(); _safe = 1.6; reset_physics_interpolation(); game.fell()
-	if game.fighting(): _lose(15.)
+	if game.phase in [game.PACK, game.FIGHT]: _lose(15.)
 
 # Swords ----------------------------------------------------------------------------------------
 
@@ -583,8 +588,9 @@ func _lose(d: float) -> void:
 	if driving() and mine: game.arena.train.ask("let", 0)   # that is what the handle is for
 	if beside("lee"): d *= .875
 	if hp - d <= 0. and has("still") and not _kept and game.fighting(): _kept = true; hp = 1.; _safe = 2.5; _flash = .12; Sfx.play("rise"); game.told("Still here"); Fx.ring(game, position + Vector3.UP * .1, 3., "teal:2", .5); return
-	hp -= d; _flash = .12; Sfx.play("hurt"); game.ouch(d); game.did("hurt", 0, 0)
+	hp -= d; _ached = Net.real(); _flash = .12; Sfx.play("hurt"); game.ouch(d); game.did("hurt", 0, 0)
 	if hp > 0.: return
+	if game.phase == game.PACK: game.flattened(); return
 	if stats.revive > 0. and not _revived: _revived = true; hp = top_hp * minf(1., stats.revive); _safe = 2.; Sfx.play("rise"); game.told("The First-Aid Tin got you up again"); Fx.ring(game, position + Vector3.UP * .1, 3., "teal:2", .5); return
 	hp = 0.; down = true; blocking = false; plunging = false; _swing = -1.; Sfx.play("down"); game.went_down(); if game.boss(): game.hud.bark(game.boss().voice(), Tale.FELLED.pick_random() if not game.wood else Tale.CHILLED.pick_random())
 func heal(n: float, show := true, mine_ := true) -> void:
@@ -666,19 +672,21 @@ func act(what: String, a: int, b: int) -> void:
 		"note", "loft": game.arena.deacon.loft.heard(peer, what, a, b); return
 	match what:
 		"lend":
-			var h_: Hero = game.me(); if h_ and game.fighting() and not h_.down and h_.position.distance_to(position) < 10.: h_.lent(a / 10., b > 0)
+			var h_: Hero = game.me(); if h_ and game.live() and not h_.down and h_.position.distance_to(position) < 10.: h_.lent(a / 10., b > 0)
 		"rings": Fx.ring(game, position + Vector3.UP * .4, a / 10., "glow2:2" if b else "coral:2", .32); Sfx.play("thunder" if b else "bang", position, .6)
 		"swing": swing(a, b); Sfx.play("swing", position, .6); if a >> 8 & 1: Sfx.play("beat", position, .5, Hero.note(a >> 9 & 15))
 		"grip": Sfx.play("grip", position, .7)
 		"bell": game.arena.evening.heard_ring(a > 0)
+		"spar": game.arena.evening.heard_score(peer, a / 10., b > 0)
+		"flat": Sfx.play("down", position, .6); game.hud.say("The dummy got %s" % title if position.distance_to(Evening.place(Evening.RING)) < 9. else "%s will be back in a moment" % title)
 		"kneel": kneel = 0. if a else -1.; if a: Sfx.play("kneel", position, .6)
 		"boon": Sfx.play("boon", position, .6); Fx.burst(game, position + Vector3.UP, "gold:2", 10, 5., .2)
-		"dash": Sfx.play("dash", position, .6); _whoosh(velocity.normalized())
+		"dash": Sfx.play("dash", position, .6); _whoosh(velocity.normalized()); if a: stance.rolled()
 		"finish":
 			if fin: fin.end()
 			streak = b >> 16; fin = Finish.start(self, Finish.ALL[a], b & 65535)
 		"jump": stance.jumped(a == 1); Sfx.play("jump", position, .6); Fx.skirt(game, position, 5, 2.5, .22)
-		"pad": Sfx.play("pad", position)
+		"pad": Sfx.play("pad", position); game.arena.pads.used(position)
 		"door": game.arena.doors.ripple(a)
 		"hurt": _flash = .12; Sfx.play("hurt", position, .7)
 		"block": Sfx.play("block", position, .8); Fx.sparks(game, position + forward() * .6 + Vector3.UP * .9, -forward() + Vector3.UP * .7, "steel:2", 7, 9., .18, 60.)
@@ -723,7 +731,8 @@ func _process(dt: float) -> void:
 	var run := Vector2(velocity.x, velocity.z).length() if not (riding >= 0 and not mine) else 0.; var P := stance.pose(dt, run)
 	if aboard: P.lean.x -= pull.dot(forward()) * .034; P.lean.z -= pull.dot(forward().cross(Vector3.UP)) * .034   # leaning against it
 	if driving(): P.l = Vector3(1.15 + (Train.notch - 3) * .13, .3, .1); P.lean.x -= .06
-	if _dash > 0.: P.lean = Vector3(-.95, 0, 0); P.head = Vector3(.6, 0, 0); P.ll = 1.35; P.lr = -1.35; P.r = Vector3(-1.35, 0, -.4); P.l = Vector3(-1.35, 0, .4); P.size = Vector3(.76, .84, 1.75); P.e = .7
+	if stance.rolling < 1.: stance.roll(P)
+	elif _dash > 0.: P.lean = Vector3(-.95, 0, 0); P.head = Vector3(.6, 0, 0); P.ll = 1.35; P.lr = -1.35; P.r = Vector3(-1.35, 0, -.4); P.l = Vector3(-1.35, 0, .4); P.size = Vector3(.76, .84, 1.75); P.e = .7
 	if blocking and grip == "shield":
 		P.l = Vector3(1.45, .55, 0); P.turn = -.42; P.lean = Vector3(-.16, 0, 0); P.r = Vector3(-.6, 0, -.5); P.crouch = maxf(P.crouch, .34); P.head = Vector3(.1, .3, 0); if run < .4: P.ll = .55; P.lr = -.55
 	elif blocking:
@@ -761,7 +770,7 @@ func _apply(P: Dictionary) -> void:
 	_blade.rotation.x = _near(_blade.rotation.x, P.wrist, e); _blade.position.y = lerpf(_blade.position.y, 0., .5); _blade.scale = Vector3.ONE * P.great; if P.toss > 0.: _blade.global_position = _n.HandR.global_position + _turn_up() * P.toss
 	if _blade2: _blade2.rotation.x = _blade.rotation.x
 	var q: float = stance._squash; _size = _size.lerp(P.size, maxf(e, .45)); _model.scale = _size * Vector3(1. + q * .6, 1. - q, 1. + q * .6); _tip = lerpf(_tip, P.tip, e)
-	var turn_ := Basis.from_euler(Vector3(P.flip, P.spin, 0.)) * Basis(Vector3.BACK, P.roll); _model.basis = Basis(Vector3.BACK, _tip) * turn_ * Basis.from_scale(_model.scale); _model.position = Basis(Vector3.BACK, _tip) * (Vector3(0, .8, 0) - turn_ * Vector3(0, .8, 0)) + Vector3(0, -.8, 0)   # round its middle, not its heels; but a lean is from the heels
+	var turn_ := Basis.from_euler(Vector3(P.flip, P.spin, 0.)) * Basis(Vector3.BACK, P.roll); _model.basis = Basis(Vector3.BACK, _tip) * turn_ * Basis.from_scale(_model.scale); _model.position = Basis(Vector3.BACK, _tip) * (Vector3(0, stance.middle, 0) - turn_ * Vector3(0, stance.middle, 0)) + Vector3(0, -.8, 0)   # round its middle, not its heels; but a lean is from the heels
 func _turn_up() -> Vector3: return _model.global_basis.y
 func _orbits(dt: float) -> void:
 	var n := _orbit.get_child_count(); var j := 0; var body: Vector3 = body_at()

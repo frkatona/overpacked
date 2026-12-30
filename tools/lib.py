@@ -1,5 +1,5 @@
 """Small modelling kit: every shape goes into one mesh with bevelled edges. Blender's +Y is the way things face, which becomes Godot's -Z."""
-import bpy, bmesh, math, random
+import bpy, bmesh, json, math, os, random, sys
 from mathutils import Matrix, Vector, Euler
 PAL = dict(scarf='e8405c', stoneA='8f889b', stoneB='a199a6', stoneC='7b7488', stoneD='5f5870', rock='6a5f74', rockdark='4b4459', moss='7fa457', wood='b0764a', wooddark='74462c', woodpale='d3a672',
   brass='e3a83e', steel='c8d1db', steeldark='7c8795', iron='4d4f5e', rubber='38344a', rubberlight='4c4762', cream='f3e5c6', leather='9c5b36', leatherdark='663823', teal='3f938d', tealdark='28605f',
@@ -67,6 +67,7 @@ class Shape:
             for i in range(seg): b.faces.new((a[i], a[(i + 1) % seg], c[(i + 1) % seg], c[i]))
         b.faces.new(rows[0][::-1]); b.faces.new(rows[-1]); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.0005); return s._take(b, mat, loc, rot, 0, 1)
     def text(s, words, size, loc, mat, rot=None, depth=.03, font=None):
+        if os.environ.get('SIGNS'): n_ = os.path.basename(sys.argv[sys.argv.index('--python') + 1])[5:-3]; open(os.path.join(os.environ['SIGNS'], 'said_%s.jsonl' % n_), 'a').write(json.dumps([words, round(size, 3), [round(float(v), 3) for v in loc], [round(v, 2) for v in turn(rot).to_3x3() @ Vector((0, 0, 1))]]) + '\n')   # for make_signs.py
         c = bpy.data.curves.new('t', 'FONT'); c.body = words; c.size = size; c.extrude = depth; c.align_x = 'CENTER'; c.align_y = 'CENTER'
         if font: c.font = bpy.data.fonts.load(font, check_existing=True); c.offset = size * .018
         o = bpy.data.objects.new('t', c); bpy.context.collection.objects.link(o); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); b = bmesh.new(); b.from_mesh(me); bpy.data.objects.remove(o); return s._take(b, mat, loc, rot, 0, 1)

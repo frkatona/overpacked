@@ -22,6 +22,7 @@ var loft: Loft
 var roo := Roo.new()       # the real thing, on the host's copy
 var tube: Tube
 var move := Vector2.ZERO
+var slow := 1.              # an instrument may want the mouse finer, or coarser
 var point := Vector2.ZERO  # where the mouse has got to, from -1 to 1
 var by_mouse := false
 var _glass: SubViewport
@@ -35,6 +36,7 @@ var _tick := 0
 var _since := 0.           # how long I've been at it
 var _from := Transform3D()
 var _show := -1.
+var fourth: Fourth
 var _parts := {}
 var _band := {}            # name -> {head, jaw, lids, armL, armR, body, look, next}
 var _sheet: Node3D
@@ -91,7 +93,7 @@ func setup(a: Arena) -> void:
 	for i in 2: _flaps.append(part.call("Flap_%d" % i))
 	for n in _parts: _parts[n].set_meta("home", _parts[n].transform)
 	for b in D.band: var q := {look = 0., nod = 0., next = _rng.randf_range(1., 3.), to = 0., blink = 2.}; for k in ["body", "head", "jaw", "lids", "armL", "armR"]: q[k] = part.call("An_%s_%s" % [b, k]); q[k].set_meta("home", q[k].transform); _band[b] = q
-	_sheet = _parts.Sheet; _sheet_home = _sheet.position; _pit = _parts.PitEyes; _clerk = _parts.Clerk; _parts.Mallet.visible = false; _parts.Intruder.visible = false
+	fourth = Fourth.new(); add_child(fourth); fourth.setup(self); _sheet = _parts.Sheet; _sheet_home = _sheet.position; _pit = _parts.PitEyes; _clerk = _parts.Clerk; _parts.Mallet.visible = false; _parts.Intruder.visible = false
 	for l in D.lamps: var o := OmniLight3D.new(); o.position = v3([l[0], l[1], l[2]]); o.light_color = Color(0, 1, 0); o.light_energy = l[4]; o.omni_range = l[3]; o.omni_attenuation = .9; add_child(o); _lights.append(o)
 	# The big machine's screen
 	_glass = SubViewport.new(); _glass.size = Vector2i(320, 200); _glass.render_target_update_mode = SubViewport.UPDATE_DISABLED; _glass.disable_3d = true; _glass.msaa_2d = Viewport.MSAA_DISABLED; add_child(_glass); tube = Tube.new(); _glass.add_child(tube)
@@ -149,7 +151,7 @@ func win(n: int, why := "") -> void:
 	tickets += n; Sfx.play("tickets", null, .7); game.hud.call_out("+%d tickets" % n, "gold"); if why != "": game.hud.say(why)
 ## Keys and buttons, while I'm at one.
 func press(e: InputEvent) -> void:
-	if e is InputEventMouseMotion: point = (point + e.screen_relative * .006 * game.sensitivity).clamp(Vector2(-1, -1), Vector2(1, 1)); by_mouse = by_mouse or e.screen_relative.length() > 1.5; return
+	if e is InputEventMouseMotion: point = (point + e.screen_relative * .006 * game.sensitivity * slow).clamp(Vector2(-1, -1), Vector2(1, 1)); by_mouse = by_mouse or e.screen_relative.length() > 1.5; return
 	if on is Loft.Instrument:   # F and E are notes there, so only Esc is the way out
 		if Hands.hit(e, "pause"): leave()
 		elif _since > .35 or not e.is_pressed(): on.key(e)
@@ -430,7 +432,10 @@ func buy(i: int) -> void:
 
 # The band ------------------------------------------------------------------------------------------------------
 
-func band() -> void: _show = 0.; Sfx.play("joyful", at3(-88.4, 64.5, D.floor + 2.4), 1.); game.hud.say("The Jubilee Four. There are three of them")
+func band() -> void:
+	_show = 0.; Sfx.play("joyful", at3(-88.4, 64.5, D.floor + 2.4), 1.)
+	if fourth.on_stage(): Sfx.play("joyful_flute", fourth.global_position + Vector3.UP * 1.6, 1.); fourth.played += 1; game.hud.say("The Jubilee Four. There are four of them tonight")
+	else: game.hud.say("The Jubilee Four. There are three of them")
 var _stare := 0.
 ## All of them look at you, and nothing else, for as long as that.
 func stare(long: float) -> void: _stare = long
@@ -455,7 +460,21 @@ func _players(dt: float, h: Hero) -> void:
 		if b.blink < -.13: b.blink = _rng.randf_range(2., 6.)
 		var fw := Arena.under_world(Vector2(1, 0), 0.).normalized(); var side := Arena.under_world(Vector2(0, 1), 0.).normalized(); var set_ := func(k: String, r: Basis) -> void: var o: Transform3D = b[k].get_meta("home"); b[k].transform = Transform3D(r * o.basis, o.origin)
 		set_.call("body", Basis(Vector3.UP, J.body.y) * Basis(fw, J.body.z)); set_.call("head", Basis(Vector3.UP, J.head.y) * Basis(side, -J.head.z)); set_.call("jaw", Basis(side, -J.jaw)); set_.call("armR", Basis(side, J.armR)); set_.call("armL", Basis(side, J.armL)); b.lids.visible = b.blink < 0. and _stare <= 0.
+## Whoever wades through the balls kicks some of them up, on every copy.
+var _waded := {}
+var kicked := 0              # for the tests
+func in_pit(p: Vector3) -> bool: var l := Town.local(p); return l.x < -88.5 and l.x > -92. and l.y > 50.5 and l.y < 56.1 and p.y < D.floor + 1.3 and p.y > D.floor - .3
+func _wade(dt: float) -> void:
+	for h in game.heroes.values():
+		if not h.visible or not in_pit(h.position): _waded.erase(h.peer); continue
+		var fast := Vector2(h.velocity.x, h.velocity.z).length(); var new: bool = not _waded.has(h.peer); _waded[h.peer] = _waded.get(h.peer, 0.) - dt; if fast < .8 and not new or _waded[h.peer] > 0.: continue
+		_waded[h.peer] = clampf(1.1 / maxf(1., fast), .13, .4); var way := Vector3(h.velocity.x, 0, h.velocity.z).limit_length(1.); var n := 7 if new else 2 + int(fast > 5.); kicked += n; for i in n: Fx.ball(game, h.position + way * .35 + Vector3(randf_range(-.3, .3), .25, randf_range(-.3, .3)), way * randf_range(.6, 2.6) + Vector3(randf_range(-1.4, 1.4), randf_range(3.6, 6.6), randf_range(-1.4, 1.4)), ["coral", "gold", "teal", "pink", "glow2"].pick_random())
+		Sfx.play("pit" if not new else "pit_in", h.position, .55 if h.mine else .35, randf_range(.85, 1.25))
 ## The fourth chair. It's nearer than it was, whenever you look round.
+## He has taken it off his chair; and there it is again.
+var _bare := false            # he has. It still comes up behind people, all the same, and then isn't anywhere again
+func uncovered() -> void: if not _bare: _bare = true; _sheet.visible = _sheet.position != _sheet_home; Sfx.play("coats", _sheet_home, .5, 1.3); Fx.papers(game, _sheet_home + Vector3.UP * 1.6, Vector3.UP * 3., 6, 4, "pale:2", 1.4)
+func covered() -> void: _bare = false; _sheet.visible = true
 func _under_the_sheet(h: Hero) -> void:
 	if _in_view(_sheet.position + Vector3.UP): _seen_for += get_process_delta_time(); return
 	var far := _sheet.position.distance_to(h.position)
@@ -487,7 +506,8 @@ func _process(dt: float) -> void:
 	_flap = maxf(0., _flap - dt * .9); for i in 2: var o: Transform3D = _flaps[i].get_meta("home") if _flaps[i].has_meta("home") else _flaps[i].transform; _flaps[i].set_meta("home", o); _flaps[i].transform = Transform3D(Basis(Vector3.UP, (1. if i else -1.) * _flap * 1.5 * absf(cos(_flap * 9.))) * o.basis, o.origin)
 	if h == null: return
 	var p := h.body_at(); var in_ := inside(p); if in_: _once("in", "It smells of cheese and hot dust. Somebody has laid a place for you")
-	_players(dt, h); if in_: _under_the_sheet(h)
+	_players(dt, h); _sheet.visible = not _bare or _sheet.position != _sheet_home; if in_: _under_the_sheet(h)
+	if in_: _wade(dt)
 	elif _sheet.position != _sheet_home and not _in_view(_sheet.position + Vector3.UP): _sheet.position = _sheet_home; _sheet.rotation.y = 0.
 	_pit.visible = p.distance_to(_pit.position) > 4.2 and fmod(Net.now(), 4.7) > .2; _clerk.position = (_clerk.get_meta("home") as Transform3D).origin + Vector3.UP * .03 * sin(Net.now() * 1.3)
 	if playing != -1 and D.cabs[playing].id != "mole" or playing == -1: _bored(dt)

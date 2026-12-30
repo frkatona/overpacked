@@ -33,12 +33,14 @@ var sensitivity := 1.
 var turning := 1.            # the same for the right stick
 var paused := false
 var rumbles := true          # whether the train is felt: in the picture, and in a controller
+var shaking := 1.            # how much the camera shakes
 var films := true           # whether the camera goes round for the end of a string
 var _film := {}
 var _bowed := 0.             # how far the camera has come up behind whoever kneels
 var timing := true           # whether the ring shows when to press again
 var flashes := true          # whether a parry may change all the colours for a moment
 var dots := false            # whether the dots of the shading stay on things, or lie on the screen
+var dither := .7             # how strong the ones on the screen are
 var _flash_for := 0.
 var _stop := 0.             # how much longer this copy holds its breath after a blow
 var _drawing := false       # whether the drawing of an impact is up, and for how long it has been
@@ -82,8 +84,8 @@ var _want_ready := 0        # what was said about being ready while there was no
 
 func _ready() -> void:
 	luck.randomize(); if Net.args.has("seed"): luck.seed = int(Net.args.seed); seed(int(Net.args.seed))
-	var kept := ConfigFile.new(); if kept.load(Net.cfg) == OK: sensitivity = kept.get_value("me", "mouse", 1.); turning = kept.get_value("me", "stick", 1.); flashes = kept.get_value("me", "flashes", true); rumbles = kept.get_value("me", "rumbles", true); Hands.shaking = rumbles; timing = kept.get_value("me", "timing", true); films = kept.get_value("me", "films", true); dots = kept.get_value("me", "dots", false)
-	Look.setup(); Look.stick(dots); add_child(Studio.new()); arena = Arena.new(); add_child(arena)
+	var kept := ConfigFile.new(); if kept.load(Net.cfg) == OK: sensitivity = kept.get_value("me", "mouse", 1.); turning = kept.get_value("me", "stick", 1.); flashes = kept.get_value("me", "flashes", true); rumbles = kept.get_value("me", "rumbles", true); Hands.shaking = rumbles; timing = kept.get_value("me", "timing", true); films = kept.get_value("me", "films", true); dots = kept.get_value("me", "dots", false); dither = kept.get_value("me", "dither", dither); shaking = kept.get_value("me", "shaking", shaking)
+	Display.start(get_window()); Look.setup(); Look.stick(dots); Look.dither(dither); add_child(Studio.new()); arena = Arena.new(); add_child(arena)
 	camera = Camera3D.new(); camera.fov = 62; camera.far = 400; camera.cull_mask = 0xFFFFF & ~Doors.HIDE; camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(camera); camera.make_current(); _light()
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	Net.opened.connect(_opened); Net.closed.connect(func(_w): _close()); Net.lost.connect(_lost); Net.moved.connect(_moved); Net.goodbye = func(): _farewell.rpc()
@@ -171,6 +173,13 @@ func film_from(rounds: Array) -> void:
 func film() -> float: return smoothstep(0., .16, _film.t) * (1. - smoothstep(_film.long - .22, _film.long, _film.t)) if _film else 0.
 func me() -> Hero: return heroes.get(Net.id())
 func fighting() -> bool: return phase == FIGHT
+## Near the dummy, of an evening: blows land and hurt as they would in a round.
+func sparring() -> bool: var h := me(); return phase == PACK and h != null and not hud.packing() and is_instance_valid(arena.evening.dummy) and h.position.distance_to(arena.evening.dummy.position) < 7.5
+func live() -> bool: return phase == FIGHT or sparring()
+## Beaten between the rounds: up again at once by the shops, and nothing lost but face.
+func flattened() -> void:
+	var h := me(); Fx.papers(self, h.position + Vector3.UP, Vector3.UP * 5., 9, 5, "coral:2", 1.4); Fx.burst(self, h.position + Vector3.UP * .8, "pale:2", 16, 7., .3, 1., 1); Sfx.play("down", h.position); if h.fin: h.fin.end(); h.fin = null
+	arena.deacon.leave(); h.whisk(_place(h.seat), Evening.towards()); pitch = -.12; h.hp = h.top_hp; h.stamina = 100.; h._stagger = 0.; h._knock = Vector3.ZERO; hud._hurt = 0.; Fx.ring(self, h.position + Vector3.UP * .1, 2.5, "gold:2", .5); Sfx.play("rise"); arena.evening.mock(seats[Net.id()].name if seats.has(Net.id()) else "you"); did("flat", 0, 0)
 func free_to_move() -> bool: return not waiting and not paused and phase in [PACK, FIGHT, PAY] and not hud.packing() and not hud.talking()
 func in_fight() -> bool: return seats.has(Net.id()) and seats[Net.id()].playing
 func living() -> int: return monsters.size()
@@ -196,7 +205,7 @@ func _hello(who: String, version: String, says: String, back: bool) -> void:
 	for q in seats.keys(): if seats[q].uid == who_is and q != p and q != 1: _gone(q)   # the line broke, and they're back before anybody noticed
 	var no := "That is another version of the game" if version != Net.BUCKET else "The host doesn't want you back" if Net.banned.has(who_is) else "That game is full" if seats.size() + _expect.size() >= Net.SEATS and not away.has(who_is) else ""
 	if no != "" or seats.has(p) or seats.values().any(func(s): return s.uid == who_is): _refused.rpc_id(p, no); get_tree().create_timer(.4).timeout.connect(func(): if p in multiplayer.get_peers(): multiplayer.multiplayer_peer.disconnect_peer(p)); return
-	var here := []; for m in monsters.values(): here.append_array([m.id, m.kind, m.position, m.level, m.top_hp])
+	var here := []; if phase != PACK: for m in monsters.values(): here.append_array([m.id, m.kind, m.position, m.level, m.top_hp])
 	if away.has(who_is):   # the same place, the same tally; and the same bag, if they still have it
 		var a: Dictionary = away[who_is]; away.erase(who_is); _expect.erase(who_is); seats[p] = a.seat; if not back: seats[p].playing = phase != FIGHT; seats[p].ready = false
 		if a.hero != null and is_instance_valid(a.hero): heroes[p] = a.hero; a.hero.peer = p; a.hero._said.clear()
@@ -662,6 +671,8 @@ func strike(hits: Array, sound: String, beat := 0, streak := 0) -> void:
 		if best: impact(where, best)
 	if beat and me(): _ring_out(monsters.get(hits[0].id), beat, streak)
 	if sound != "" and me(): Sfx.play(sound, monsters[hits[0].id].position if monsters.has(hits[0].id) else me().position)
+	if phase == PACK: for h in hits: var m: Monster = monsters.get(h.id); if m is Dummy: m.struck(h)
+	if phase == PACK: return
 	if Net.is_host(): _hit(1, send)
 	elif Net.mode == "client": for i in range(0, send.size(), 12): _hits.rpc_id(1, send.slice(i, i + 12))
 ## Steel on brass, in time: what a parry feels like, only it's you who does it. It rings a note higher every time.
@@ -729,7 +740,8 @@ func fell() -> void: hud.say("Mind the edge")
 func told(text: String) -> void: hud.say(text)
 func ouch(d: float) -> void: Fx.number(self, me().position + Vector3.UP * 1.7, "-%d" % maxi(1, roundi(d)), "coral:1", 2); hud.hurt()
 func healed(d: float) -> void: Fx.number(self, me().position + Vector3.UP * 1.7, "+%d" % roundi(d), "teal:2")
-func shake(n: float) -> void: _shake = minf(.7, _shake + n); Hands.buzz(n * .8, n * 1.6, .1 + n * .3)
+func shake(n: float) -> void:
+	_shake = minf(.7, _shake + n * shaking); Hands.buzz(n * .8, n * 1.6, .1 + n * .3)
 
 # Coins: everybody has their own, so nobody has to race a friend for them. About six a round, however many bags there are, or the late rounds would pay double ----------------------------------------
 
@@ -794,7 +806,7 @@ func _physics_process(dt: float) -> void:
 	if Net.is_host() and seats.size() > 1 and _tick % 3 == 0:   # twenty times a second
 		var b := StreamPeerBuffer.new(); b.put_double(Net.now()); b.put_u8(clampi(monsters.size() + _queue.size(), 0, 255))
 		for p in seats: if _reviving.has(p): b.put_u8(1); b.put_u32(p); b.put_u8(int(_reviving[p] * 255.))
-		b.put_u8(0); for m in monsters.values(): m.write(b)
+		b.put_u8(0); if phase != PACK: for m in monsters.values(): m.write(b)
 		_snap.rpc(b.data_array)
 	if not Net.is_host() and not waiting and _tick % 60 == 0: _ping.rpc_id(1, Net.clock())
 func _copy(b: StreamPeerBuffer, a: Array) -> void: b.put_u32(a[0]); b.put_u8(a[1] + 1); b.put_float(a[2].x); b.put_float(a[2].y); b.put_float(a[2].z); b.put_u16(int(a[3] / TAU * 65535.)); b.put_u8(a[4]); b.put_u16(a[5]); b.put_u16(a[6]); b.put_u8(a[7]); b.put_u8(a[8]); b.put_u16(a[9])
@@ -837,6 +849,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if Hands.hit(e, "pause"): pause(not paused); return
 	var h := me()
 	if h == null or not free_to_move(): return
+	if Hands.hit(e, "read") and arena.signs.use(h): return
 	if Hands.hit(e, "use") and (arena.evening.use(h) or arena.wood.use(h) or arena.shrine.use(h) or arena.town.use(h) or arena.deacon.use(h) or arena.thursday.use(h) or arena.line.use(h) or arena.train.use(h)): return
 	if h.driving() and not e is InputEventMouseMotion:
 		if Hands.hit(e, "hit"): arena.train.ask("horn", 0)
@@ -851,14 +864,18 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif Hands.hit(e, "sword"): h.next_sword()
 	elif Hands.hit(e, "guard"): h.next_shield()
 	elif Hands.hit(e, "grip"): h.next_grip()
+## Seen to by hud.gd, which goes on while everything else stands still: otherwise the mouse would stay caught in the pause menu.
+var mouse_wants := Input.MOUSE_MODE_VISIBLE
+func mouse() -> void:
+	mouse_wants = Input.MOUSE_MODE_CAPTURED if phase in [PACK, FIGHT, PAY] and not paused and not hud.packing() else Input.MOUSE_MODE_HIDDEN if Hands.pad else Input.MOUSE_MODE_VISIBLE
+	var want := mouse_wants if not Net.args.has("lab") else Input.MOUSE_MODE_HIDDEN if Hands.pad else Input.MOUSE_MODE_VISIBLE   # a test doesn't take anybody's mouse away
+	if Input.mouse_mode != want: Input.mouse_mode = want
 func pause(on: bool) -> void:
 	if on == paused or phase == MENU or phase == OVER: return
 	paused = on; Sfx.hold(on); hud.changed()
 	if Net.mode == "solo": Net.hold(on); get_tree().paused = on   # with friends it goes on without you
 func _process(dt: float) -> void:
 	Train.seen = Net.now(); for o in heroes.values(): o.carry()
-	var want := Input.MOUSE_MODE_CAPTURED if phase in [PACK, FIGHT, PAY] and not paused and not hud.packing() and not Net.args.has("lab") else Input.MOUSE_MODE_HIDDEN if Hands.pad else Input.MOUSE_MODE_VISIBLE
-	if Input.mouse_mode != want: Input.mouse_mode = want
 	_shake = maxf(0., _shake - dt * 1.6); var h := me()
 	if h and free_to_move() and arena.deacon.playing < 0: var s := Hands.stick(false); yaw -= s.x * absf(s.x) * 3.6 * dt * turning; pitch = clampf(pitch - s.y * absf(s.y) * 2.4 * dt * turning, -1.25, .55)
 	_draw_impact(dt); if _flash_for > 0.: _flash_for -= dt

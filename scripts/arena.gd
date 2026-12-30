@@ -18,6 +18,8 @@ var thursday: Thursday
 var line: Line
 var deacon: Deacon
 var evening: Evening
+var pads: Pads
+var signs: Signs
 static var hill: Dictionary = data.hill       # the one with the shrine on it, which counts as a part of the ground
 var _down: Node3D
 var _up: Node3D
@@ -68,7 +70,7 @@ func _ready() -> void:
 	pad.queue_free()
 	for l in data.lamps: Fx.lasting(self, Vector3(l[0], l[1] + .2, l[2]), "glow:2", 1, 4, 2.4, .1, Vector3.UP * .5, .45, 3.)   # moths
 	for i in 4: var a := i * TAU / 4. + .5; _steam.append(Fx.lasting(self, Vector3(cos(a) * 7.5, .2, sin(a) * 7.5), "pale:2", 1, 7, 1.5, .55, Vector3(cos(a) * .5, 1.6, sin(a) * .5), .25)); _steam[-1].emitting = false
-	shrine = Shrine.new(); add_child(shrine); shrine.setup(self, body, see); thursday = Thursday.new(); add_child(thursday); thursday.setup(self); town = Town.new(); add_child(town); town.setup(self, body, see); line = Line.new(); add_child(line); line.setup(self, body, see); deacon = Deacon.new(); add_child(deacon); deacon.setup(self); map(); wood.setup(self); evening = Evening.new(); add_child(evening); evening.setup(self)
+	shrine = Shrine.new(); add_child(shrine); shrine.setup(self, body, see); thursday = Thursday.new(); add_child(thursday); thursday.setup(self); town = Town.new(); add_child(town); town.setup(self, body, see); line = Line.new(); add_child(line); line.setup(self, body, see); deacon = Deacon.new(); add_child(deacon); deacon.setup(self); map(); wood.setup(self); evening = Evening.new(); add_child(evening); evening.setup(self); pads = Pads.new(); add_child(pads); pads.setup(); signs = Signs.new(); add_child(signs); signs.setup(get_parent())
 ## Lets go of everything, as the game shuts down.
 static func tidy() -> void: _blasts.clear(); _walkers.clear()
 func _shape(to: Node3D, s: Shape3D, at: Vector3, yaw := 0.) -> void: var c := CollisionShape3D.new(); c.shape = s; c.position = at; c.rotation.y = yaw; to.add_child(c)

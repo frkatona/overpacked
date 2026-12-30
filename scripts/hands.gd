@@ -18,7 +18,7 @@ const DO := {
 	move = [[], 0, "WASD", ["LS"]], look = [[], 0, "mouse", ["RS"]], jump = [[KEY_SPACE], 0, "Space", [JOY_BUTTON_A]], dash = [[KEY_SHIFT], 0, "Shift", [JOY_BUTTON_B]], hit = [[], MOUSE_BUTTON_LEFT, "mouse1", [RT, JOY_BUTTON_X]], shield = [[], MOUSE_BUTTON_RIGHT, "mouse2", [LT]],
 	plunge = [[KEY_CTRL, KEY_C], 0, "Ctrl", [JOY_BUTTON_Y]], sword = [[KEY_Q], 0, "Q", [JOY_BUTTON_RIGHT_SHOULDER]], guard = [[KEY_E], 0, "E", [JOY_BUTTON_LEFT_SHOULDER]], talk = [[KEY_V], 0, "V", [JOY_BUTTON_LEFT_STICK]], pause = [[KEY_ESCAPE], 0, "Esc", [JOY_BUTTON_START]],
 	yes = [[KEY_ENTER, KEY_KP_ENTER, KEY_SPACE], 0, "Enter", [JOY_BUTTON_A]], no = [[KEY_ESCAPE], 0, "Esc", [JOY_BUTTON_B]], next = [[KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E], MOUSE_BUTTON_LEFT, "Space", [JOY_BUTTON_A]],
-	take = [[], MOUSE_BUTTON_LEFT, "mouse1", [JOY_BUTTON_A]], turn = [[KEY_R], MOUSE_BUTTON_RIGHT, "R", [JOY_BUTTON_X]], back = [[], 0, "", [JOY_BUTTON_B]], roll = [[], 0, "", [JOY_BUTTON_Y]], go = [[], 0, "", [JOY_BUTTON_BACK]], cross = [[], 0, "", ["DP"]], use = [[KEY_F], 0, "F", [JOY_BUTTON_Y]], grip = [[KEY_R], 0, "R", [JOY_BUTTON_DPAD_UP]]}
+	take = [[], MOUSE_BUTTON_LEFT, "mouse1", [JOY_BUTTON_A]], turn = [[KEY_R], MOUSE_BUTTON_RIGHT, "R", [JOY_BUTTON_X]], back = [[], 0, "", [JOY_BUTTON_B]], roll = [[], 0, "", [JOY_BUTTON_Y]], go = [[], 0, "", [JOY_BUTTON_BACK]], cross = [[], 0, "", ["DP"]], use = [[KEY_F], 0, "F", [JOY_BUTTON_Y]], read = [[KEY_E], 0, "E", [JOY_BUTTON_LEFT_SHOULDER]], grip = [[KEY_R], 0, "R", [JOY_BUTTON_DPAD_UP]]}
 const NAMES := {xbox = {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", LT: "LT", RT: "RT", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_START: "Menu", JOY_BUTTON_BACK: "View", JOY_BUTTON_DPAD_UP: "Up"}, play = {JOY_BUTTON_A: "Cross", JOY_BUTTON_B: "Circle", JOY_BUTTON_X: "Square", JOY_BUTTON_Y: "Triangle", JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1", LT: "L2", RT: "R2", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_START: "Options", JOY_BUTTON_BACK: "Share", JOY_BUTTON_DPAD_UP: "Up"},
 	switch = {JOY_BUTTON_A: "B", JOY_BUTTON_B: "A", JOY_BUTTON_X: "Y", JOY_BUTTON_Y: "X", JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R", LT: "ZL", RT: "ZR", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_START: "+", JOY_BUTTON_BACK: "-", JOY_BUTTON_DPAD_UP: "Up"}}
 const INKS := {xbox = {JOY_BUTTON_A: "3cb84c", JOY_BUTTON_B: "e8443c", JOY_BUTTON_X: "3c84f0", JOY_BUTTON_Y: "f4b41c"}, play = {JOY_BUTTON_A: "8cb4ff", JOY_BUTTON_B: "ff6470", JOY_BUTTON_X: "ff94d8", JOY_BUTTON_Y: "4ce0b0"}, switch = {}}
@@ -86,6 +86,8 @@ static func hum(weak: float, strong: float) -> void:
 	_again = t + .06; if t < _jolt.z: weak = maxf(weak, _jolt.x); strong = maxf(strong, _jolt.y)
 	_shake(weak, strong, .13)
 static func _shake(weak: float, strong: float, long: float) -> void: if pad and shaking: shaken = Vector2(weak, strong); Input.start_joy_vibration(dev, clampf(weak, 0., 1.), clampf(strong, 0., 1.), long)
+## Which way an arrow, or W, A, S or D, points; nowhere for any other key.
+static func arrow(e: InputEventKey) -> Vector2i: return {KEY_UP: Vector2i.UP, KEY_W: Vector2i.UP, KEY_DOWN: Vector2i.DOWN, KEY_S: Vector2i.DOWN, KEY_LEFT: Vector2i.LEFT, KEY_A: Vector2i.LEFT, KEY_RIGHT: Vector2i.RIGHT, KEY_D: Vector2i.RIGHT}.get(e.physical_keycode, Vector2i.ZERO)
 static func held(what: String) -> bool:
 	var a: Array = DO[what]
 	for k in a[0]: if Input.is_physical_key_pressed(k): return true

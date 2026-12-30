@@ -157,6 +157,7 @@ def g_brolly(s):
     s.blade(.05, .3, .03, .86, 'steel', .7)
 def g_ember(s): hilt(s, .24, 'iron', 'red', 'fire'); s.blade(.15, .72, .035, .11, 'iron', .3, curve=.05); s.blade(.07, .62, .045, .13, 'fire', .5, curve=.035); [s.prism([(0, 0), (.09 * k, .07), (0, .13)], .03, (.055 * k, 0, z), 'iron', .005) for k, z in ((1, .3), (-1, .42), (1, .55))]
 def g_hatpin(s): s.ball(.075, (0, 0, -.1), 'plum', seg=14); s.ring(.05, .014, (0, 0, -.03), 'brass', seg=14); s.cyl(.022, .16, (0, 0, .03), 'cream', seg=10); s.lathe([(.1, 0), (.12, .03), (.05, .07), (.02, .09)], (0, 0, .09), 'brass', seg=18); s.cyl(.017, 1.05, (0, 0, .7), 'steel', r2=.003, bevel=0, seg=10); s.ball(.028, (0, 0, .24), 'ice', seg=10)
+def g_spear(s): s.cyl(.03, 1.9, (0, 0, .55), 'wood', seg=10, bevel=.01); [s.cyl(.038, .1, (0, 0, z), 'leatherdark', seg=10) for z in (-.32, .05, .16, .27)]; s.cyl(.045, .14, (0, 0, 1.46), 'brass', seg=12); s.blade(.12, .42, .05, 1.5, 'steel', .5); s.ring(.13, .022, (.13, 0, 1.5), 'steel', (90, 0, 0), 14, 6, 200); s.ball(.03, (0, 0, -.42), 'brass', seg=8)
 def g_queue(s): hilt(s, .3, long=.24); s.blade(.17, 1.0, .04, .15, 'steel', .16, curve=.09); s.blade(.06, .86, .05, .16, 'coral', .2, curve=.065); [s.ball(.018, (-.03 + .07 * (k / 5) ** 2, .02, .24 + k * .14), 'brass', seg=8) for k in range(5)]
 def g_corkscrew(s):
     s.cyl(.05, .62, (0, 0, .1), 'wood', rot=(0, 90, 0), bevel=.03, seg=16); s.ball(.06, (-.31, 0, .1), 'brass', seg=12); s.ball(.06, (.31, 0, .1), 'brass', seg=12); s.cyl(.03, .22, (0, 0, -.02), 'leatherdark', seg=12); s.ball(.045, (0, 0, -.14), 'brass', seg=12); s.cyl(.04, .1, (0, 0, .17), 'brass', seg=14)
@@ -225,7 +226,7 @@ def icons(sizes):
                 if dx * dx + dy * dy <= 17: big = np.maximum(big, np.roll(np.roll(al, dx, 1), dy, 0))
         ink = np.array([.11, .08, .15]); a[..., :3] = a[..., :3] * al[..., None] + ink * (1 - al[..., None]); a[..., 3] = big; img.pixels = a.ravel(); img.filepath_raw = path; img.file_format = 'PNG'; img.save(); bpy.data.images.remove(img)
     print('ICONS', len(sizes))
-SWORDS = ['dirk', 'porter', 'brolly', 'ember', 'hatpin', 'queue', 'corkscrew', 'splitter']; SHIELDS = ['lid', 'compass', 'thistle', 'spring', 'mirror', 'door']
+SWORDS = ['dirk', 'porter', 'brolly', 'ember', 'hatpin', 'queue', 'corkscrew', 'splitter', 'spear']; SHIELDS = ['lid', 'compass', 'thistle', 'spring', 'mirror', 'door']
 def gear():
     clear(); src = open(os.path.join(ROOT, 'scripts/items.gd'), encoding='utf8').read(); sizes = {}
     for n, r in re.findall(r'^\t"(\w+)": \{name = "[^"]+", size = \[([^\]]+)\]', src, re.M): rows = re.findall(r'"([.#]+)"', r); sizes[n] = (len(rows[0]), len(rows))

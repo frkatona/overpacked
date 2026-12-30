@@ -12,7 +12,7 @@ class_name Moves
 
 const GRIPS := ["shield", "one", "two", "pair"]
 const NAMES := {shield = "Sword and shield", one = "One hand", two = "Both hands", pair = "Two swords"}
-const POINTED := ["hatpin", "corkscrew", "brolly"]
+const POINTED := ["hatpin", "corkscrew", "brolly", "spear"]
 ## What a string is called that was in time from end to end.
 const ENDS := {shield = "Claim check", one = "Last call", two = "Dead weight", pair = "Round trip", fists = "Handled with care"}
 
@@ -63,7 +63,7 @@ static func get_(n: int) -> Dictionary:
 static func of(grip: String, id: String) -> Array:
 	if all.is_empty(): _make()
 	return _by[key(grip, id)]
-static func key(grip: String, id: String) -> String: return "fists" if id == "" and grip != "shield" else "pointed" if grip == "one" and id in POINTED else grip
+static func key(grip: String, id: String) -> String: return "fists" if id == "" and grip != "shield" else "pointed" if grip == "one" and id in POINTED or id == "spear" and grip != "pair" else grip
 static func air(way: String) -> Dictionary:
 	if all.is_empty(): _make()
 	return _by["air " + way][0]

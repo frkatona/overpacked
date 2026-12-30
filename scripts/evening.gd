@@ -1,14 +1,17 @@
 class_name Evening
 extends Node3D
-## Between two rounds nothing is after anybody. Mrs. Stamps has put up her counter in the yard and Mr. Loomis his files, a few feet apart; everything else is open to whoever cares to walk about, and
+## Between two rounds nothing is after anybody. The gates of the two shops go up and their signs come on: Items, where Mrs. Stamps is, in the stacked cars, and Skills, where Mr. Loomis is, in the shelter. Between the
+## shelter and the crates stands somebody to practise on (dummy.gd), with screens behind him (score.gd). Everything else is open to whoever cares to walk about, and
 ## here and there lies something that somebody has lost. Whoever has seen enough rings the bell. When everybody has, the next round begins.
 ##
 ## What people have lost: every evening three of them, two near and one a good way off. Everybody finds their own, so nobody has to be first. What has been found is written down in the player's file and
 ## stays found, for the shelf under Mr. Loomis's forms. Where each lies is in _spots, and tools/evening.gd goes and stands at every one.
 
-const AT := Vector3(-10.4, 0., 10.4)       # between the crates and the shelter, under a lamp
-const FACE := -PI / 4.                     # towards the middle of the yard
-const NEAR := 2.3
+const ITEMS := [290., 13.4, 1.7]            # the stacked cars, the shelter and what stands between them and the crates: the angle, how far out, and half its depth. As in tools/make_evening.py
+const SKILLS := [245., 13.8, 2.1]
+const RING := [225., 13.6]                 # where the dummy stands
+const BELL := [270., 13.2]
+const NEAR := 2.4
 const GOLD := 4
 static var it: Evening
 ## place: [shape, what it is, what's said about it, what Mr. Loomis lets fall]
@@ -47,11 +50,20 @@ var loomis: Folk
 var _model: Node3D
 var _parts := {}
 var _walls: StaticBody3D
+var _gate := 0.
+var _hum := 0.
+var _smoke: CPUParticles3D
+var dummy: Dummy
+var score: Score
+var _glass: SubViewport
+var _screen: MeshInstance3D
+var _pity := 0
 var _lights := []
 var _springs := []
 var _things := {}            # what lies about this evening: place -> {node, at, t}
 var _which := ""
 var _swing := 0.             # the bell
+var _wheel := 0.             # the generator's
 var _said := {}              # who has spoken to me this evening
 var _chat := 0.
 var _asked := 0              # so that he says where another one is the next time
@@ -59,40 +71,72 @@ var _t := 0.
 var found := {}              # everything this player has ever found
 
 func setup(arena: Node3D) -> void:
-	it = self; game = arena.get_parent(); position = AT; rotation.y = FACE; _model = load("res://models/evening.glb").instantiate(); Look.dress(_model, false); add_child(_model)
-	for n in ["Stall", "Files", "Post", "Bell", "Sit", "Lamps"]: _parts[n] = _model.find_child(n, true, false)
+	it = self; game = arena.get_parent(); _model = load("res://models/evening.glb").instantiate(); var figure := _model.find_child("Dummy", true, false); figure.get_parent().remove_child(figure); figure.free(); Look.dress(_model, false); add_child(_model)
+	for n in ["PlatF", "PlatG"]: arena.find_child(n, true, false).visible = false   # the same two, but with an opening
+	for n in ["Post", "Bell", "Sit", "Lamps", "Machine", "GateF", "GateG", "NeonItemsOn", "NeonItemsOff", "NeonSkillsOn", "NeonSkillsOff", "OpenFOn", "OpenFOff", "OpenGOn", "OpenGOff", "Flywheel"]: _parts[n] = _model.find_child(n, true, false); _parts[n].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for i in 8: _parts["Lost%d" % i] = _model.find_child("Lost%d" % i, true, false); _parts["Lost%d" % i].visible = false
-	_parts.Sit.position = Vector3(4.3, 0, -4.2); _parts.Post.position = Vector3(-3.4, 0, -1.6); _parts.Bell.position += _parts.Post.position; var chains := {}
+	var chains := {}
 	for n in _model.find_children("Sp*", "Node3D", true, false):
 		var key := str(n.name).get_slice("_", 1); if not chains.has(key): chains[key] = []
 		chains[key].append(n); n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for k in chains: _springs.append(Spring.of(_model, chains[k]))
-	_walls = StaticBody3D.new(); _walls.collision_layer = 4; _walls.collision_mask = 0; add_child(_walls)
-	for q in [[-1.25, -1.05, 1.9, .7, 1.], [1.25, -.62, 1.5, .5, .8], [2.27, -.12, .65, .65, 1.6], [-3.4, -1.6, .3, .3, 2.2], [4.3, -3.65, .5, .45, .6], [-1.25, .1, .6, .6, 1.7], [1.25, .1, .6, .5, 1.6]]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(q[2], q[4], q[3]); c.shape = b; c.position = Vector3(q[0], q[4] / 2., q[1]); _walls.add_child(c)
-	for q in [[-1.25, 2.1, -1.2, 2.4, 4.6], [1.3, 2.3, -.9, 2.2, 4.6], [4.1, 2.2, -3.6, 1.7, 5.]]: var o := OmniLight3D.new(); o.position = Vector3(q[0], q[1], q[2]); o.light_color = Color(0, 1, 0); o.light_energy = q[3]; o.omni_range = q[4]; o.omni_attenuation = 1.1; add_child(o); _lights.append(o)
-	stamps = Folk.make("Stamps", Vector3(-1.25, 0, 0), 1.); add_child(stamps); loomis = Folk.make("Loomis", Vector3(1.25, 0, 0), 1.25); add_child(loomis)
+	_walls = StaticBody3D.new(); _walls.collision_layer = 4; _walls.collision_mask = 0; add_child(_walls); var always := StaticBody3D.new(); always.collision_layer = 4; always.collision_mask = 0; add_child(always)   # the counters stick out whatever the hour
+	for q in [[SKILLS, -2.05, 0., .7, 3.7, 1., always], [ITEMS, -1.65, 0., .7, 3.9, 1.2, always], [BELL, 0., 0., .3, .3, 2.2, _walls], [[270., 16.2], .6, 0., .5, .5, .6, _walls], [[225., 16.7], .1, 0., .9, 6., 4.4, _walls], [RING, 0., 0., .8, .8, 1.9, _walls]]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(q[3], q[5], q[4]); c.shape = b; c.position = place(q[0], q[1], q[2], q[5] / 2.); c.rotation.y = deg_to_rad(q[0][0]); q[6].add_child(c)
+	for q in [[SKILLS, -.6, .4, 2.3, 2.6, 4.6], [ITEMS, -.3, .4, 2.2, 2.6, 4.4], [SKILLS, -3.2, 0., 2.9, 1.5, 4.4], [ITEMS, -2.8, 0., 2.9, 1.5, 4.4], [[225., 14.9], 0., 0., 3.4, 2.4, 6.], [[270., 15.6], 0., 0., 2.2, 1.5, 4.6]]: var o := OmniLight3D.new(); o.position = place(q[0], q[1], q[2], q[3]); o.light_color = Color(0, 1, 0); o.light_energy = q[4]; o.omni_range = q[5]; o.omni_attenuation = 1.1; add_child(o); _lights.append([o, q[4]])
+	stamps = Folk.make("Stamps", place(ITEMS, -.55, .15, .48), 1.); add_child(stamps); stamps.yaw = inward(ITEMS[0]); loomis = Folk.make("Loomis", place(SKILLS, -.95, .1, .1), 1.); add_child(loomis); loomis.yaw = inward(SKILLS[0])
+	_glass = SubViewport.new(); _glass.size = Vector2i(260, 104); _glass.render_target_update_mode = SubViewport.UPDATE_DISABLED; _glass.disable_3d = true; _glass.msaa_2d = Viewport.MSAA_DISABLED; add_child(_glass); score = Score.new(); score.game = game; _glass.add_child(score)
+	_screen = MeshInstance3D.new(); var quad := QuadMesh.new(); quad.size = Vector2(5.3, 2.14); _screen.mesh = quad; var glass := ShaderMaterial.new(); glass.shader = load("res://shaders/tv.gdshader"); glass.set_shader_parameter("view", _glass.get_texture()); glass.render_priority = -9; _screen.material_override = glass; _screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_screen); _screen.position = place([225., 16.7], -.16, 0., 2.05); _screen.rotation.y = inward(225.) + PI
+	_smoke = Fx.lasting(self, place([229., 26.6], .7, 1.6, 4.8), "pale:2", 1, 6, 2.6, .5, Vector3.UP * 1.3, .15, .3)
 	var f := ConfigFile.new(); if f.load(Net.cfg) == OK: for k in f.get_value("me", "found", []): if LOST.has(k): found[k] = true
-	_open(false)
+	_open(false); _roll(0.)
 static func tidy() -> void: it = null
-static func foot(n: int) -> Vector3: return AT + Vector3(0, .05, 0) + Basis(Vector3.UP, FACE) * Vector3((n - 1.5) * 1.2, 0, -6.4)
-static func towards() -> float: return FACE + PI
+## A place by its angle round the yard and how far out, then further out, to the left of whoever looks out, and up.
+static func place(q: Array, x := 0., y := 0., h := 0.) -> Vector3: var a := deg_to_rad(q[0]); var o := Vector3(cos(a), 0, -sin(a)); return o * (float(q[1]) + x) + Vector3(-sin(a), 0, -cos(a)) * y + Vector3.UP * h
+## How something there is turned that looks at the middle of the yard.
+static func inward(a: float) -> float: var r := deg_to_rad(a); return atan2(cos(r), -sin(r))
+static func foot(n: int) -> Vector3: return place([[266., 253., 279., 240.][n % 4], 8.35], 0., 0., .05)
+static func towards() -> float: return inward(267.) + PI
 func _open(yes: bool) -> void:
-	on = yes; visible = yes; for c in _walls.get_children(): c.disabled = not yes
-	for o in _lights: o.visible = yes
-	for f in [stamps, loomis]: f.visible = yes
-	if not yes: _clear(); _said.clear()
+	on = yes; for c in _walls.get_children(): c.disabled = not yes
+	for n in ["Post", "Bell", "Sit", "Lamps", "Machine"]: _parts[n].visible = yes
+	_screen.visible = yes; _hum = 0.; Sfx.play("gate", place(SKILLS, -2.), .8, 1. if yes else .8); Sfx.play("gate", place(ITEMS, -1.6), .8, 1.1 if yes else .85)
+	if not yes: _clear(); _said.clear(); score.all_.clear()
+	if yes: dummy = null
+## How far up the gates are, 0 to 1, and with them everything that says whether anybody is in.
+func _roll(f: float) -> void:
+	_gate = f; for n in ["GateF", "GateG"]: _parts[n].scale.y = maxf(.06, 1. - f); _parts[n].visible = f < .97
+	for q in [stamps, loomis]: q.visible = f > .08
+	if game.arena.deacon and game.arena.deacon.fourth and game.arena.deacon.fourth.at_work(): loomis.visible = false   # he can't be in two places
+	var t := Net.real(); var lit := on and f > .55 and (f >= 1. and _hum > .7 or fmod(t * 13., 1.) < .55)   # tubes think about it before they light
+	for n in ["NeonItems", "NeonSkills", "OpenF", "OpenG"]: _parts[n + "On"].visible = lit; _parts[n + "Off"].visible = not lit
+	for i in _lights.size(): var l: Array = _lights[i]; l[0].visible = f > .02 and (i < 2 or on); l[0].light_energy = l[1] * (f if i < 2 else float(lit) if i < 4 else 1.)
 func _clear() -> void:
 	for q in _things.values(): q.node.queue_free()
 	_things.clear(); _which = ""
+
+# The dummy ---------------------------------------------------------------------------------------------------------------------
+
+## It's put back whenever it's missing: after a round, or when another host's news has swept the yard.
+func _keep_dummy() -> void:
+	if is_instance_valid(dummy) and game.monsters.get(Dummy.ID) == dummy: return
+	if is_instance_valid(dummy): dummy.queue_free()
+	dummy = Dummy.stand(game, place(RING), inward(RING[0])); game.monsters[Dummy.ID] = dummy; game.add_child(dummy)
+## What I've done to it. The others hear of it too, for their screens.
+func scored(dmg: float, slow: bool) -> void: score.add(Net.id(), dmg, slow); game.did("spar", int(dmg * 10.), int(slow))
+func heard_score(p: int, dmg: float, slow: bool) -> void: score.add(p, dmg, slow)
+## Beaten, in the evening: nothing comes of it but remarks.
+func mock(who: String) -> void:
+	var n := randi(); says("dummy", (Tale.TAUNTS[n % Tale.TAUNTS.size()] as String).replace("NAME", who)); Sfx.play("giggle", dummy.position if is_instance_valid(dummy) else null, .9, 1.2); _pity += 1; var me_ := _pity
+	get_tree().create_timer(3.4, false).timeout.connect(func(): if on and me_ == _pity and not game.hud.packing(): var by := "stamps" if n % 2 else "loomis"; says(by, Tale.PITY[by].pick_random()))
 
 # Who is there --------------------------------------------------------------------------------------------------------------
 
 ## What I'm standing before: "stamps", "loomis", "bell" or nothing.
 func before(h: Hero) -> String:
 	if not on or h == null or h.down or h.aboard or h.playing >= 0: return ""
-	var l := to_local(h.position); if absf(l.y) > 1.2: return ""
-	var best := ""; var far := NEAR; for q in [["stamps", Vector3(-1.25, 0, -1.3)], ["loomis", Vector3(1.25, 0, -1.1)], ["bell", Vector3(-3.4, 0, -1.9)]]:
-		var d: float = Vector2(l.x - q[1].x, l.z - q[1].z).length() + (.5 if q[0] == "bell" else 0.); if d < far: far = d; best = q[0]
+	if absf(h.position.y) > 1.2: return ""
+	var best := ""; var far := NEAR; for q in [["stamps", place(ITEMS, -3.)], ["loomis", place(SKILLS, -3.4)], ["bell", place(BELL, -.7)]]:
+		var d: float = Vector2(h.position.x - q[1].x, h.position.z - q[1].z).length() + (.7 if q[0] == "bell" else 0.); if d < far: far = d; best = q[0]
 	return best
 func use(h: Hero) -> bool:
 	match before(h):
@@ -109,7 +153,8 @@ func greeting(who: String) -> String:
 	var lines: Array = Tale.EVENINGS[who]; var s: String = lines[(game.round_number * 5 + game.run % 7) % lines.size()]
 	if who == "loomis": var left := _things.keys(); if not left.is_empty(): s = LOST[left[(game.round_number + _asked) % left.size()]][3]
 	_asked += 1; return s
-func says(who: String, text: String) -> void: game.hud._bark_again = 0.; game.hud.bark(who, text, true); (stamps if who == "stamps" else loomis).speak(text.length() / 30.)
+func says(who: String, text: String) -> void:
+	game.hud._bark_again = 0.; game.hud.bark(who, text, true); if who in ["stamps", "loomis"]: (stamps if who == "stamps" else loomis).speak(text.length() / 30.)
 func paint(on_: CanvasItem, hud: Hud, h: Hero) -> void:
 	if not on or h == null: return
 	var S: Vector2 = hud.view.size; var ink := Look.ink(); var r: int = game.round_number; var all_: int = _each().size(); var got := all_ - _things.size()
@@ -118,13 +163,8 @@ func paint(on_: CanvasItem, hud: Hud, h: Hero) -> void:
 	Px.write(on_, Vector2(S.x - 8, 8), "%dG" % game.pack.gold, hud.c("gold", 2), 2, 2, ink); if game.pack.points > 0: Px.write(on_, Vector2(S.x - 8, 24), "%d skill point%s" % [game.pack.points, "" if game.pack.points == 1 else "s"], hud.c("pale", 2), 1, 2, ink)
 	var rung: Array = game.seats.values().filter(func(s): return s.ready).map(func(s): return s.name); var mine: bool = game.seats.has(Net.id()) and game.seats[Net.id()].ready
 	if not rung.is_empty(): Px.write(on_, Vector2(S.x / 2., 8), ("You've rung" if mine and rung.size() == 1 else "%s has rung" % rung[0] if rung.size() == 1 else "%d have rung" % rung.size()) + (".  The bags come in %d:%02d" % [int(maxf(0., game.ends - Net.now())) / 60, int(maxf(0., game.ends - Net.now())) % 60] if game.ends > 0. else ""), hud.c("gold", 2), 1, 1, ink)
-	var last := Vector2(-999, 0)
-	for q in [[stamps, "Mrs. Stamps", "stamps", 2.05], [loomis, "Mr. Loomis", "loomis", 1.95]]:
-		var p: Vector3 = q[0].global_position + Vector3.UP * float(q[3]); if h.position.distance_to(q[0].global_position) > 12. or game.camera.is_position_behind(p): continue
-		var o: Vector2 = game.camera.unproject_position(p); if absf(o.x - last.x) < 72. and absf(o.y - last.y) < 8.: o.y = last.y - 9.   # one over the other, when they stand so near that the names would run together
-		Px.write(on_, o, q[1], hud.c("pale", 2) if before(h) == q[2] else hud.c("pale", 1), 1, 1, ink); last = o
 	var b := before(h); if b == "": return
-	_prompt(on_, hud, {stamps = "{use} Buy, sell and pack", loomis = "{use} Your file: skills", bell = ("{use} Ring for round %d" % r) if not mine else "{use} Not yet"}[b])
+	_prompt(on_, hud, {stamps = "{use} Items: buy, sell, pack", loomis = "{use} Skills: learn, take back", bell = ("{use} Ring for round %d" % r) if not mine else "{use} Not yet"}[b])
 static func _prompt(on_: CanvasItem, hud: Hud, words: String) -> void: var S: Vector2 = hud.view.size; var q := Vector2(S.x / 2., S.y - 62).round(); var w := Hands.long(words); Px.panel(on_, Rect2((q - Vector2(w / 2. + 6, 5)).round(), Vector2(w + 12, 16)), Look.ink(), hud.c("gold", 2)); Hands.line(on_, q, words, hud.c("pale", 2), 1)
 
 # What people have lost ---------------------------------------------------------------------------------------------------------
@@ -182,15 +222,18 @@ func _find(k: String) -> void:
 func _process(dt: float) -> void:
 	var want: bool = game.phase == game.PACK
 	if want != on: _open(want)
+	_hum += dt; var gate := move_toward(_gate, float(on), dt * 1.5); if gate != _gate or _hum < 2.4: _roll(gate)
+	_wheel += dt * 2.6; _parts.Flywheel.rotation = Vector3(0, deg_to_rad(229.), 0); _parts.Flywheel.rotate_object_local(Vector3.RIGHT, _wheel); var there := place([229., 26.6], -1.3, 0., 1.); if game.camera.global_position.distance_to(there) < 30. and game.phase != game.MENU: Sfx.hum("loop_motor", there, .22, .42)
 	if not on: return
 	_t += dt; var h: Hero = game.me(); var busy: bool = game.hud.packing()
 	if _which != "%d %d" % [game.run, game.round_number]: _lay()
-	_swing = maxf(0., _swing - dt * .5); _parts.Bell.rotation.x = sin(_t * 9.) * _swing * .6
-	var eye: Vector3 = game.camera.global_position; if eye.distance_squared_to(position) < 900.: for s in _springs: s.step(dt, Transform3D(), Arena.wind(position) * .5)
-	for f in [stamps, loomis]: f.watch(h.body_at() if h and h.position.distance_to(f.global_position) < 6. else null)
+	loomis.visible = _gate > .08 and not game.arena.deacon.fourth.at_work(); _keep_dummy(); _swing = maxf(0., _swing - dt * .5); _parts.Bell.rotation = Vector3(0, 0, sin(_t * 9.) * _swing * .6); var bell := place(BELL)
+	var eye: Vector3 = game.camera.global_position; if eye.distance_squared_to(bell) < 900.: for s in _springs: s.step(dt, Transform3D(), Arena.wind(bell) * .5)
+	_glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS if eye.distance_to(_screen.position) < 34. and not busy else SubViewport.UPDATE_DISABLED; score.queue_redraw()
+	for f in [stamps, loomis]: f.watch(h.body_at() if h and h.position.distance_to(f.global_position) < 7. else null)
 	if h == null or busy: return
-	if eye.distance_to(position) < 26.: _chat -= dt
-	for q in [["stamps", stamps], ["loomis", loomis]]: if not _said.has(q[0]) and _chat <= 0. and h.position.distance_to(q[1].global_position) < 3.4 and game.hud._bark.is_empty(): _said[q[0]] = true; _chat = 2.; says(q[0], greeting(q[0]))
+	if eye.distance_to(bell) < 26.: _chat -= dt
+	for q in [["stamps", stamps], ["loomis", loomis]]: if not _said.has(q[0]) and _chat <= 0. and h.position.distance_to(q[1].global_position) < 4.6 and game.hud._bark.is_empty(): _said[q[0]] = true; _chat = 2.; says(q[0], greeting(q[0]))
 	for k in _things.keys():
 		var q: Dictionary = _things[k]; var d: float = h.position.distance_to(q.at); q.node.rotation.y += dt * 1.3; q.node.global_position.y = q.at.y + .55 + sin(_t * 2. + q.at.x) * .07; q.t -= dt
 		if q.t <= 0.: q.t = lerpf(.7, 2.6, clampf(d / 16., 0., 1.)); if d < 60.: Fx.star(game, q.at + Vector3.UP * randf_range(.45, .8), "gold:2", .5 if d < 20. else .9, .3); if d < 17.: Sfx.play("chime", q.at + Vector3.UP * .5, .35, 1.5)
@@ -213,11 +256,11 @@ class Folk extends Node3D:
 	static func make(who: String, at: Vector3, reach: float) -> Folk:
 		var f := Folk.new(); f._who = who; f.position = at; f.set_meta("reach", reach); return f
 	func _ready() -> void:
-		var all_: Node3D = load("res://models/people.glb").instantiate(); var m: Node3D = all_.find_child(_who); m.get_parent().remove_child(m); m.owner = null; all_.free(); m.position = Vector3.ZERO; Look.dress(m, true)
+		var all_: Node3D = load("res://models/people.glb").instantiate(); var m: Node3D = all_.find_child(_who); m.get_parent().remove_child(m); m.owner = null; all_.free(); m.position = Vector3.ZERO; Look.dress(m, true); var own := m.find_child("Counter*", true, false); if own: own.visible = false   # he has a desk now
 		for q in m.find_children("*", "Node3D", true, false):
 			var k := str(q.name); if k.length() > 4 and k[-4] == "_" and k.right(3).is_valid_int(): k = k.left(-4)
 			_n[k] = q; _rest[k] = [q.position, q.rotation]
-		_springs = Spring.of(m); yaw = get_parent().rotation.y; Studio.it.take(self, m, .85, float(get_meta("reach")) + .15, true)
+		_springs = Spring.of(m); Studio.it.take(self, m, .85, float(get_meta("reach")) + .15, true)
 	func _exit_tree() -> void: if Studio.it: Studio.it.leave(self)
 	func feel(mood: String) -> void: _mood = mood; _back = 4.
 	func speak(long: float) -> void: _talk = long; feel(["mild", "curious", "warm"].pick_random() if _who == "Loomis" else ["stern", "sly", "proud"].pick_random())

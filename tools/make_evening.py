@@ -1,36 +1,97 @@
-"""blender -b --factory-startup --python tools/make_evening.py   What stands in the yard between two rounds: Mrs. Stamps's counter, Mr. Loomis's files, the bell, somewhere to sit, and the small things that people have lost.
-Writes models/evening.glb. Everything is in its own metres round the middle of the place, with +y towards the middle of the yard; scripts/evening.gd says where that is."""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from lib import *
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); clear(); R = random.Random(12)
-# Her counter: two trunks on end with a board across, and a striped roof -----------------------------------------------------------
-X = -1.25; s = Shape()
-for k in (-1, 1): s.box((.42, .5, .86), (X + k * .62, 1.05, .43), 'teal' if k < 0 else 'plum', .04); [s.box((.46, .54, .07), (X + k * .62, 1.05, z), 'leather', .015) for z in (.16, .7)]; [s.box((.08, .04, .1), (X + k * .62 + j * .12, 1.31, .45), 'brass', .01) for j in (-1, 1)]
-s.box((1.86, .62, .07), (X, 1.05, .9), 'wood', .02); s.box((1.7, .03, .3), (X, 1.31, .72), 'cream', .01); s.text('NO REFUNDS', .17, (X, 1.33, .72), 'red', (90, 0, 180), .01)
-for k in (-1, 1): s.cyl(.035, 2.5, (X + k * .95, 1.3, 1.25), 'wooddark', seg=8, bevel=0); s.cyl(.035, 2.8, (X + k * .95, -.55, 1.4), 'wooddark', seg=8, bevel=0)
-for i in range(8): x = X - .98 + .28 * i; s.box((.28, 2.05, .035), (x, .38, 2.64), 'coral' if i % 2 else 'cream', 0, (-8.5, 0, 0)); s.prism([(-.14, 0), (.14, 0), (.14, -.13), (0, -.24), (-.14, -.13)], .03, (x, 1.4, 2.5), 'coral' if i % 2 else 'cream', 0)
-s.box((.2, .16, .22), (X + .6, 1.05, 1.05), 'brass', .03); s.box((.24, .12, .1), (X + .6, 1.02, 1.2), 'brass', .02); [s.box((.2, .28, .05), (X - .55, 1.05, .96 + i * .055), m, .01, (0, 0, R.uniform(-14, 14))) for i, m in enumerate(('navy', 'coral', 'mustard'))]; s.at('Stall')
-for i, (x, y) in enumerate(((-.7, 1.32), (-.2, 1.34), (.35, 1.33), (.8, 1.32))): chain('Tag', 't%d' % i, [(X + x, y, 2.3), (X + x, y, 2.16), (X + x, y, 1.98)], None, ('leather', 'cream'), .1, .02)
-# His files: four drawers, one for each way of going about things ------------------------------------------------------------------
-X = 1.25; s = Shape(); s.box((.6, .6, 1.5), (X + 1.02, .15, .75), 'steeldark', .025)
-for i, m in enumerate(('coral', 'teal', 'mustard', 'plum')): z = 1.29 - i * .36; s.box((.5, .05, .31), (X + 1.02, .46, z), m, .015); s.box((.16, .04, .035), (X + 1.02, .5, z - .04), 'brass', .008); s.box((.2, .02, .08), (X + 1.02, .49, z + .07), 'cream', .004)
-s.box((.44, .38, .24), (X + 1.0, .12, 1.62), 'leather', .02); [s.box((.34, .012, R.uniform(.2, .3)), (X + 1.0, -.02 + i * .05, 1.72), 'cream', 0, (R.uniform(-8, 8), 0, R.uniform(-5, 5))) for i in range(6)]
-s.cyl(.03, 2.3, (X - .95, -.1, 1.15), 'wooddark', seg=8, bevel=0); [s.strip((X - .95, -.1, 2.2), (X - .95 + .22 * math.cos(a), -.1 + .22 * math.sin(a), 2.34), .03, .03, 'wooddark') for a in (0, 2.1, 4.2)]; [s.strip((X - .95, -.1, .14), (X - .95 + .26 * math.cos(a), -.1 + .26 * math.sin(a), .02), .04, .04, 'wooddark') for a in (1, 3.1, 5.2)]
-s.lathe([(.2, 0), (.21, .02), (.1, .05), (.1, .15), (.06, .19), (.001, .19)], (X - .74, -.1, 2.33), 'navy', seg=16); s.at('Files')
-# The bell that says you've seen enough --------------------------------------------------------------------------------------------
-s = Shape(); s.box((.2, .2, 2.2), (0, 0, 1.1), 'wooddark', .02); s.box((.5, .5, .12), (0, 0, .06), 'wood', .03); s.strip((0, 0, 2.05), (0, .62, 2.05), .09, .09, 'iron'); s.strip((0, 0, 1.6), (0, .45, 2.03), .05, .05, 'iron'); s.box((.5, .05, .2), (0, .13, 1.5), 'cream', .01); s.text('RING', .14, (0, .165, 1.5), 'red', (90, 0, 180), .01); s.at('Post')
-s = Shape(); s.lathe([(.23, -.36), (.24, -.34), (.17, -.24), (.13, -.1), (.07, -.03), (.001, -.02)], (0, .55, 2.02), 'brass', seg=18); s.ball(.05, (0, .55, 1.65), 'iron', seg=8); b_ = s.at('Bell', (0, .55, 2.02)); chain('Ribbon', 'r', [(0, .55, 1.64), (0, .55, 1.46), (0, .55, 1.28), (0, .55, 1.12)], b_, 'red', .06, .02)
-# Somewhere to sit, and what the music comes out of -------------------------------------------------------------------------------------
-s = Shape(); s.box((2.7, 1.9, .03), (0, 0, .015), 'plum', .01); [s.box((2.4 - i * .7, 1.6 - i * .5, .012), (0, 0, .034 + i * .008), m, 0) for i, m in enumerate(('mustard', 'navy', 'coral'))]
-for x, y, a, m in ((-.85, -.3, 24, 'teal'), (.8, -.35, -28, 'coral')):
-    e = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(a), 4, 'Z'); f = lambda p: tuple(e @ Vector(p)); s.box((.6, .55, .3), f((0, 0, .26)), m, .07, (0, 0, a)); s.box((.6, .16, .6), f((0, -.3, .58)), m, .07, (10, 0, a)); [s.box((.13, .56, .24), f((k * .34, 0, .44)), m, .05, (0, 0, a)) for k in (-1, 1)]; [s.box((.05, .05, .12), f((k * .25, j * .2, .06)), 'wooddark', 0, (0, 0, a)) for k in (-1, 1) for j in (-1, 1)]
-s.box((.5, .4, .42), (0, -.55, .22), 'wood', .03); s.box((.42, .36, .16), (0, -.55, .51), 'wooddark', .02); s.cyl(.16, .02, (0, -.53, .6), 'black', seg=20, bevel=0); s.cyl(.05, .025, (0, -.53, .605), 'red', seg=12, bevel=0); s.strip((.12, -.68, .58), (.1, -.72, .86), .035, .035, 'brass'); s.lathe([(.03, 0), (.05, .12), (.12, .26), (.27, .36), (.26, .37), (.1, .27), (.02, .02)], (.1, -.74, .84), 'brass', (-52, 0, 8), 18)
-s.lathe([(.001, 0), (.07, 0), (.08, .05), (.05, .1), (.001, .11)], (.1, .25, .05), 'cream', seg=12); [s.cyl(.035, .05, (.1 + x, .25 + y, .075), 'cream', seg=8, bevel=0) for x, y in ((-.18, .06), (.17, .1))]; s.at('Sit')
-# A string of lamps from the awning to the bell and over the chairs ------------------------------------------------------------------------
-s = Shape(); W = [(-3.6, 1.6, 2.7), (-2.25, 1.35, 2.72), (-.3, 1.5, 3.1), (1.6, 1.3, 3.1), (3.4, 1.9, 2.8)]
-for x, y, z in (W[0], W[4]): s.cyl(.03, z, (x, y, z / 2), 'wooddark', seg=6, bevel=0)
-for a, b in zip(W, W[1:]):
-    n = 7; q = [tuple(a[k] + (b[k] - a[k]) * i / n - (.34 * math.sin(math.pi * i / n) if k == 2 else 0) for k in range(3)) for i in range(n + 1)]; [s.strip(c, d, .015, .015, 'black', 0) for c, d in zip(q, q[1:])]; [s.ball(.062, (c[0], c[1], c[2] - .07), 'lamp', seg=7) for c in q[1:-1]]
-s.at('Lamps')
+"""blender -b --factory-startup --python tools/make_evening.py   What belongs to the evenings: the two shops, whose gates are down while there's fighting, the punching machine with its screens, the bell, somewhere to
+sit, the small things that people have lost; and the generator off the edge of the yard, where every wire comes from. Writes models/evening.glb, in the yard's own metres like yard.glb, so nothing has to be put anywhere.
+The shelter (F) and the stacked cars (G) of make_yard.py are built here again with an opening in front, just as large as they were: evening.gd hides the old ones, and whatever climbs them never knows."""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from lib import *; import numpy as np; from mystery import _rod, suitcase
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); clear(); R = random.Random(12); WF = 'C:/Windows/Fonts/'; pol = lambda a, r: (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
+PAL.update(plank='b0764a', plank2='9a6238', beam='5a3a52', roof='7a3a4a', wall='3b4a98', window='ffc06a', odd='e84a6a', car1='3f938d', car2='c08030', door='5a2a7a', metal='6a7088', sign='7a2a4a', pit='1d1a26', rock='6a5f74', ground='8f889b', brick='a04a3a', grey='9a94a8', lamp='ffc06a')
+class At:
+    """Along a line out from the middle of the yard: x further out, y across it, z up. Whoever looks out along it has -y on the right."""
+    def __init__(s, a, r): s.a = a; s.R = Matrix.Rotation(math.radians(a), 4, 'Z'); s.o = Vector((*pol(a, r), 0))
+    def __call__(s, x, y, z): return tuple(s.o + s.R @ Vector((x, y, z)))
+    def rot(s, t=0): return (0, 0, s.a + t)
+def rod(s, a, b, r, mat): s._take(_rod(Vector(a), Vector(b), r), mat, (0, 0, 0), None, 0, 1)
+def wire(s, a, b, sag, r=.025, n=10):
+    q = [Vector(a).lerp(Vector(b), i / n) - Vector((0, 0, sag * math.sin(math.pi * i / n))) for i in range(n + 1)]; [rod(s, c, d, r, 'black') for c, d in zip(q, q[1:])]; return q
+def bx(s, p, size, at, mat, bevel=.02, t=0): s.box(size, p(*at), mat, bevel, p.rot(t))
+def planks(s, p, hx, hy, top, along=False):
+    n = int((hy if along else hx) * 2 / .55)
+    for i in range(n): u = -1 + (2 * i + 1) / n; bx(s, p, (2 * hx / n - .04, 2 * hy, .2) if not along else (2 * hx, 2 * hy / n - .04, .2), (u * hx, 0, top - .1) if not along else (0, u * hy, top - .1), 'plank' if i % 2 else 'plank2')
+    bx(s, p, (2 * hx + .08, 2 * hy + .08, .16), (0, 0, top - .27), 'beam', .03)
+def neon(name, draw):
+    """The same tubes twice: lit, and dead."""
+    for on in (True, False): s = Shape(); draw(s, on); s.at(name + ('On' if on else 'Off'))
+def words(s, p, text, size, at, mat, font, depth=.03): s.text(text, size, p(*at), mat, (90, 0, p.a - 90), depth, WF + font)
+
+# The shops ---------------------------------------------------------------------------------------------------------------------------------------
+def front(s, p, hx, hy, z0, z1, wide, low, high, mat, rib, bands):
+    """Four walls and an opening: z0 to z1 is the hole, low to high the wall."""
+    a, b = hx - .15, hy - .15; bx(s, p, (.2, 2 * b, high - low), (a - .1, 0, (low + high) / 2), mat); [bx(s, p, (2 * a, .2, high - low), (0, k * (b - .1), (low + high) / 2), mat) for k in (-1, 1)]; e = b - wide / 2
+    [bx(s, p, (.2, e, high - low), (-a + .1, k * (b - e / 2), (low + high) / 2), mat) for k in (-1, 1)]; bx(s, p, (.2, wide, z0 - low), (-a + .1, 0, (low + z0) / 2), mat); bx(s, p, (.2, wide, high - z1), (-a + .1, 0, (z1 + high) / 2), mat)
+    bx(s, p, (2 * a, 2 * b, .1), (0, 0, low + .05), 'plank2', .01); bx(s, p, (2 * a, 2 * b, .08), (0, 0, high - .04), 'beam', 0)
+    for z in bands:
+        bx(s, p, (.06, 2 * b + .06, .07), (a, 0, z), rib, 0); [bx(s, p, (2 * a + .06, .06, .07), (0, k * b, z), rib, 0) for k in (-1, 1)]; [bx(s, p, (.06, e, .07), (-a, k * (b - e / 2), z), rib, 0) for k in (-1, 1)]
+        if z < z0 or z > z1: bx(s, p, (.06, wide, .07), (-a, 0, z), rib, 0)
+    [bx(s, p, (.16, .14, z1 - z0 + .1), (-a - .02, k * (wide / 2 + .02), (z0 + z1) / 2), 'steeldark', .02) for k in (-1, 1)]; bx(s, p, (.3, wide + .3, .22), (-a - .06, 0, z1 + .1), 'steeldark', .03)   # the rails of the gate, and what it rolls up into
+def gate(p, name, x, wide, z0, z1):
+    s = Shape(); n = 9; h = (z1 - z0) / n; [bx(s, p, (.05, wide, h - .03), (x, 0, z0 + h * (i + .5)), 'metal' if i % 2 else 'steeldark', .015) for i in range(n)]; bx(s, p, (.08, wide, .08), (x, 0, z0 + .04), 'mustard', .01); bx(s, p, (.07, .5, .06), (x - .05, 0, z0 + .16), 'iron', .01); s.at(name, p(x, 0, z1))
+F, GC = At(245, 13.8), At(290, 13.4); FH, GH = (2.1, 2.5, 3.6), (1.7, 3.1, 5.5); FX, GX = -FH[0] + .15, -GH[0] + .15
+s = Shape(); front(s, F, FH[0], FH[1], .95, 2.5, 3.4, 0., 3.1, 'wall', 'beam', np.arange(.5, 3.1, .5)); [bx(s, F, (1.1, .06, 1.2), (.2, k * (FH[1] - .13), 1.8), 'window', .01) for k in (-1, 1)]; [bx(s, F, (1.2, .05, .1), (.2, k * (FH[1] - .1), 1.8), 'beam', 0) or bx(s, F, (.1, .05, 1.2), (.2, k * (FH[1] - .1), 1.8), 'beam', 0) for k in (-1, 1)]
+bx(s, F, (2 * FH[0] + .2, 2 * FH[1] + .2, .26), (0, 0, FH[2] - .42), 'roof', .05); planks(s, F, *FH)
+# Mr. Loomis's: a desk to stand behind, and four drawers
+bx(s, F, (.75, 3.7, .09), (FX - .08, 0, .97), 'wood', .02); [bx(s, F, (.04, .95, .66), (FX - .02, -1.15 + i * 1.15, .5), 'wooddark', .02) for i in range(3)]; [bx(s, F, (.03, .22, .05), (FX - .06, -1.15 + i * 1.15, .66), 'brass', .01) for i in range(3)]
+s.lathe([(.075, 0), (.07, .04), (.03, .075), (.001, .08)], F(FX - .2, .95, 1.02), 'brass', seg=14); bx(s, F, (.3, .4, .02), (FX - .12, .1, 1.025), 'cream', 0, 8); bx(s, F, (.3, .4, .02), (FX - .1, .05, 1.045), 'cream', 0, -5); [bx(s, F, (.26, .34, .035), (FX - .1, -1.35, 1.03 + k * .036), m, 0, R.uniform(-12, 12)) for k, m in enumerate(('coral', 'cream', 'teal', 'cream', 'mustard', 'plum'))]
+rod(s, F(FX, 1.4, 1.0), F(FX, 1.4, 1.38), .025, 'brass'); s.lathe([(.05, .12), (.17, 0), (.15, 0), (.03, .1)], F(FX, 1.4, 1.36), 'teal', seg=14); s.ball(.06, F(FX, 1.4, 1.37), 'lamp', seg=8)
+bx(s, F, (.6, .9, 1.9), (FX + 2.7, -1.2, .95), 'steeldark', .02); [bx(s, F, (.05, .8, .38), (FX + 2.38, -1.2, 1.63 - i * .44), m, .015) or bx(s, F, (.04, .22, .05), (FX + 2.34, -1.2, 1.6 - i * .44), 'brass', .01) for i, m in enumerate(('coral', 'teal', 'mustard', 'plum'))]
+bx(s, F, (.05, 1.5, 1.2), (FX + 3.4, .9, 1.75), 'cream', .01); q = {(0, 0): (0, .4), (-1, 1): (-.4, .12), (1, 1): (.4, .12), (-1, 2): (-.4, -.18), (1, 2): (.4, -.18), (0, 3): (0, -.45)}; e_ = lambda k: F(FX + 3.36, .9 + q[k][0], 1.75 + q[k][1]); [s.ball(.09, e_(k), m, seg=8) for k, m in zip(q, ('coral', 'teal', 'mustard', 'plum', 'coral', 'red'))]; [rod(s, e_(a), e_(b), .02, 'black') for a, b in (((0, 0), (-1, 1)), ((0, 0), (1, 1)), ((-1, 1), (-1, 2)), ((1, 1), (1, 2)), ((-1, 2), (0, 3)), ((1, 2), (0, 3)))]
+bx(s, F, (.16, 4.7, .96), (FX - .2, 0, 3.02), 'black', .04); bx(s, F, (.1, 4.84, 1.1), (FX - .17, 0, 3.02), 'plum', .04); bx(s, F, (.1, .5, 1.62), (FX - .1, -2.06, 1.72), 'black', .03); s.at('ShopF'); gate(F, 'GateF', FX - .02, 3.4, .95, 2.5)
+def skills(s, on):
+    m = 'ice' if on else 'grey'; words(s, F, 'SKILLS', .92, (FX - .31, -.45, 3.0), m, 'RAVIE.TTF'); m = 'lamp' if on else 'grey'; c = lambda y, z: F(FX - .32, 1.75 + y, 3.02 + z); t = {(0, .32): 0, (-.32, .02): 0, (.32, .02): 0, (0, -.32): 0}   # a tree of them, with a star at the end
+    [rod(s, c(*a), c(*b), .028, m) for a, b in (((0, .3), (-.3, .02)), ((0, .3), (.3, .02)), ((-.3, .02), (0, -.26)), ((.3, .02), (0, -.26)))]; [s.ball(.085, c(*k), m, seg=8) for k in list(t)[:3]]
+    st = [c(.17 * (1 if i % 2 == 0 else .42) * math.sin(i * math.pi / 5), -.3 + .17 * (1 if i % 2 == 0 else .42) * math.cos(i * math.pi / 5)) for i in range(10)]; [rod(s, a, b, .03, m) for a, b in zip(st, st[1:] + st[:1])]
+neon('NeonSkills', skills); neon('OpenF', lambda s, on: [words(s, F, ch, .36, (FX - .17, -2.06, 2.28 - i * .37), 'eyebad' if on else 'grey', 'BROADW.TTF') for i, ch in enumerate('OPEN')])
+s = Shape(); front(s, GC, GH[0], GH[1], 1.15, 2.4, 3.6, .42, 2.66, 'car2', 'beam', ()); [bx(s, GC, (2 * GH[0], .14, 2.15), (0, u, 1.53), 'beam') for u in (-3., -2.2, 2.2, 3.)]; bx(s, GC, (.1, 1.7, 1.75), (GH[0] - .08, .2, 1.5), 'door', .03); bx(s, GC, (2 * GH[0], 2 * GH[1], .24), (0, 0, .36), 'metal', .04)
+[s.cyl(.36, .26, GC(u, v, .36), 'pit', rot=(90, 0, GC.a + 90), seg=14, bevel=.03) for u in (-GH[0] + .1, GH[0] - .1) for v in (-GH[1] + .7, -GH[1] + 1.6, GH[1] - 1.6, GH[1] - .7)]
+z_, h_ = 2.6, 2.75; hx, hy = GH[:2]; bx(s, GC, (2 * hx - .12, 2 * hy - .1, h_ - .55), (0, 0, z_ + .45 + (h_ - .55) / 2), 'car1', .05); [bx(s, GC, (2 * hx, .14, h_ - .6), (0, u, z_ + .45 + (h_ - .55) / 2), 'beam') for u in np.linspace(-hy + .1, hy - .1, 7)]; bx(s, GC, (2 * hx + .06, 1.7, h_ - 1.), (0, .2, z_ + .4 + (h_ - .9) / 2), 'door', .03); bx(s, GC, (2 * hx, 2 * hy, .24), (0, 0, z_ + .36), 'metal', .04); planks(s, GC, *GH, True)
+# Mrs. Stamps's: a counter, a till, and shelves of what nobody came back for
+bx(s, GC, (.75, 3.9, .09), (GX - .08, 0, 1.17), 'wood', .02); [bx(s, GC, (.04, .9, .5), (GX - .02, -1.2 + i * 1.2, .82), 'cream' if i == 1 else 'teal', .02) for i in range(3)]; words(s, GC, 'NO REFUNDS', .16, (GX - .05, 0, .82), 'red', 'ariblk.ttf', .01); bx(s, GC, (.34, .46, .24), (GX - .06, -1.2, 1.33), 'brass', .04); bx(s, GC, (.12, .5, .16), (GX + .04, -1.2, 1.52), 'brass', .02); [bx(s, GC, (.03, .05, .05), (GX - .24, -1.35 + i * .1, 1.36), 'cream', 0) for i in range(4)]
+for j, z in enumerate((.95, 1.6)): bx(s, GC, (.5, 5.2, .06), (GH[0] - .5, 0, z), 'wood', .01); [suitcase(s, .66, .36, .4, GC(GH[0] - .52, -2.1 + i * .84, z + .24), GC.a + 90 + R.uniform(-7, 7), ('coral', 'teal', 'mustard', 'plum', 'navy', 'coral')[(i + j * 2) % 6]) for i in range(6)]
+b_ = Shape(); b_.blade(.13, 1.0, .04, .28, 'steel', loc=(0, 0, 0)); b_.box((.34, .07, .07), (0, 0, .26), 'brass', .01); b_.cyl(.035, .24, (0, 0, .12), 'leather', seg=8, bevel=0); m_ = b_.at('Hung', (0, 0, 0)); m_.location = GC(GH[0] - .82, 1.9, 2.36); m_.rotation_euler = (math.radians(180), 0, math.radians(GC.a + 90))
+bx(s, GC, (.16, 5., .96), (GX - .2, 0, 2.98), 'black', .04); bx(s, GC, (.1, 5.14, 1.1), (GX - .17, 0, 2.98), 'mustard', .04); bx(s, GC, (.1, .5, 1.42), (GX - .12, -2.25, 1.76), 'black', .03); s.at('ShopG'); gate(GC, 'GateG', GX - .02, 3.6, 1.15, 2.4)
+def items(s, on):
+    words(s, GC, 'ITEMS', .98, (GX - .31, -.5, 2.95), 'lamp' if on else 'grey', 'SHOWG.TTF'); m = 'ice' if on else 'grey'; c = lambda y, z: GC(GX - .32, 1.75 + y, 2.93 + z); box = [(-.42, -.3), (.42, -.3), (.42, .2), (-.42, .2)]; [rod(s, c(*a), c(*b), .03, m) for a, b in zip(box, box[1:] + box[:1])]   # a case with its handle, and a blade through it
+    [rod(s, c(*a), c(*b), .03, m) for a, b in (((-.16, .2), (-.16, .36)), ((-.16, .36), (.16, .36)), ((.16, .36), (.16, .2)))]; m = 'eyebad' if on else 'grey'; [rod(s, c(*a), c(*b), .034, m) for a, b in (((-.5, -.42), (.52, .4)), ((-.42, -.2), (-.24, -.42)))]
+neon('NeonItems', items); neon('OpenG', lambda s, on: [words(s, GC, ch, .33, (GX - .19, -2.25, 2.24 - i * .33), 'eyebad' if on else 'grey', 'BROADW.TTF') for i, ch in enumerate('OPEN')])
+
+# The bell between them, somewhere to sit behind it, and lamps from roof to roof -----------------------------------------------------------------------------------------
+B = At(270, 13.2); s = Shape(); bx(s, B, (.2, .2, 2.2), (0, 0, 1.1), 'wooddark'); bx(s, B, (.5, .5, .12), (0, 0, .06), 'wood', .03); s.strip(B(0, 0, 2.05), B(-.62, 0, 2.05), .09, .09, 'iron'); s.strip(B(0, 0, 1.6), B(-.45, 0, 2.03), .05, .05, 'iron'); bx(s, B, (.05, .62, .24), (-.13, 0, 1.4), 'cream', .01); words(s, B, 'RING', .17, (-.165, 0, 1.4), 'red', 'ariblk.ttf', .01); s.at('Post')
+s = Shape(); s.lathe([(.23, -.36), (.24, -.34), (.17, -.24), (.13, -.1), (.07, -.03), (.001, -.02)], B(-.55, 0, 2.02), 'brass', seg=18); s.ball(.05, B(-.55, 0, 1.65), 'iron', seg=8); b_ = s.at('Bell', B(-.55, 0, 2.02)); chain('Ribbon', 'r', [B(-.55, 0, z) for z in (1.64, 1.46, 1.28, 1.12)], b_, 'red', .06, .02)
+C = At(270, 16.2); s = Shape(); bx(s, C, (1.9, 2.7, .03), (0, 0, .015), 'plum', .01); [bx(s, C, (1.6 - i * .5, 2.4 - i * .7, .012), (0, 0, .034 + i * .008), m, 0) for i, m in enumerate(('mustard', 'navy', 'coral'))]
+for y, a, m in ((-.85, 66, 'teal'), (.85, 114, 'coral')):
+    e = Matrix.Translation(C(.15, y, 0)) @ Matrix.Rotation(math.radians(C.a + a), 4, 'Z'); t = C.a + a; f = lambda p: tuple(e @ Vector(p)); s.box((.6, .55, .3), f((0, 0, .26)), m, .07, (0, 0, t)); s.box((.6, .16, .6), f((0, -.3, .58)), m, .07, (10, 0, t)); [s.box((.13, .56, .24), f((k * .34, 0, .44)), m, .05, (0, 0, t)) for k in (-1, 1)]; [s.box((.05, .05, .12), f((k * .25, j * .2, .06)), 'wooddark', 0, (0, 0, t)) for k in (-1, 1) for j in (-1, 1)]
+bx(s, C, (.4, .5, .42), (.6, 0, .22), 'wood', .03); bx(s, C, (.36, .42, .16), (.6, 0, .51), 'wooddark'); s.cyl(.16, .02, C(.58, 0, .6), 'black', seg=20, bevel=0); s.cyl(.05, .025, C(.58, 0, .605), 'red', seg=12, bevel=0); s.strip(C(.72, -.12, .58), C(.76, -.1, .86), .035, .035, 'brass'); s.lathe([(.03, 0), (.05, .12), (.12, .26), (.27, .36), (.26, .37), (.1, .27), (.02, .02)], C(.76, -.1, .84), 'brass', (52, 0, C.a - 90), 18); s.at('Sit')
+s = Shape(); a, b = F(-1.95, 2.35, 3.75), GC(-1.55, -2.95, 3.75); [rod(s, (q[0], q[1], 3.3), q, .03, 'wooddark') for q in (a, b)]; L_ = wire(s, a, b, .55, .016, 14); [s.ball(.085, (c[0], c[1], c[2] - .09), 'lamp', seg=8) for c in L_[1:-1]]; s.at('Lamps')
+
+# The punching machine: somebody to hit, and what it was worth, in lights ----------------------------------------------------------------------------------------------------------------
+M = At(225, 16.7); s = Shape(); bx(s, M, (.9, 6., .5), (.1, 0, .25), 'iron', .05); [bx(s, M, (.5, .4, 4.), (.1, k * 2.78, 2.2), 'plum', .05) for k in (-1, 1)]; bx(s, M, (.42, 5.6, 2.45), (.1, 0, 2.05), 'black', .06); [bx(s, M, (.5, 5.6, .16), (.08, 0, z), 'mustard', .03) for z in (.8, 3.3)]; bx(s, M, (.55, 6.2, .95), (.05, 0, 3.86), 'red', .08); bx(s, M, (.5, 6.36, 1.1), (.1, 0, 3.86), 'mustard', .08); words(s, M, 'PICK A FIGHT', .74, (-.25, 0, 3.84), 'lamp', 'SHOWG.TTF')
+[s.ball(.075, M(-.24, y, z), 'lamp', seg=7) for y in np.linspace(-3., 3., 13) for z in (3.46, 4.27)]; [bx(s, M, (.05, .3, .42), (-.17, k * 2.78, 1.6 + j * .6), ('coral', 'teal', 'mustard')[j], .02) for k in (-1, 1) for j in range(3)]; bx(s, M, (2.2, 2.6, .06), (-2.9, 0, .03), 'iron', .02); [bx(s, M, (2.2, .1, .07), (-2.9, k * 1.25, .035), 'mustard', 0) for k in (-1, 1)]; wire(s, M(.4, 1.5, .4), M(2.3, 1.5, -.1), -.05, .05); s.at('Machine')
+r = empty('Dummy'); s = Shape(); s.cyl(.5, .14, (0, 0, .07), 'iron', seg=18, bevel=.03); s.cyl(.34, .1, (0, 0, .18), 'mustard', seg=18); s.at('Base', (0, 0, 0), r)
+b = empty('Body', (0, 0, .2), r); s = Shape(); [s.ring(.13, .028, (0, 0, .24 + i * .05), 'steel', seg=12, around=6) for i in range(5)]; s.lathe([(.001, .45), (.26, .46), (.33, .6), (.35, .9), (.34, 1.15), (.27, 1.3), (.1, 1.36), (.001, 1.36)], (0, 0, 0), 'red', seg=20); [s.ring(r_, .02, (0, .0, z), 'leatherdark', seg=20, around=5) for r_, z in ((.335, .62), (.335, 1.16))]
+[s.cyl(q, .03, (0, .33 + i * .012, .88), m, rot=(-90, 0, 0), seg=18, bevel=0) for i, (q, m) in enumerate(((.2, 'cream'), (.14, 'red'), (.075, 'mustard')))]; s.at('Bag', (0, 0, .2), b)
+h = empty('Head', (0, 0, 1.36), b); s = Shape(); s.cyl(.05, .14, (0, 0, 1.4), 'steel', seg=8, bevel=0); s.ball(.25, (0, 0, 1.66), 'leather', (1., .95, 1.05), seg=20); s.ball(.06, (0, .24, 1.63), 'coral', seg=10); s.box((.3, .04, .09), (0, .215, 1.52), 'black', .02); [s.box((.05, .03, .07), (-.105 + i * .07, .235, 1.525), 'brass' if i == 2 else 'white', .008) for i in range(4)]
+[s.ball(.062, (x * .1, .2, 1.74), 'white', (1, .6, 1.2), seg=10) or s.ball(.028, (x * .085, .238, 1.735), 'black', seg=8) for x in (-1, 1)]; [s.box((.12, .03, .03), (x * .1, .23, 1.83), 'black', .008, (0, x * 16, 0)) for x in (-1, 1)]; s.cyl(.235, .1, (0, -.01, 1.88), 'navy', r2=.21, seg=18); s.cyl(.25, .03, (0, .06, 1.84), 'black', seg=18, bevel=0); s.box((.12, .03, .05), (0, .215, 1.89), 'brass', .008); s.at('Skull', (0, 0, 1.36), h)
+s = Shape(); s.box((.09, .05, .16), (0, .24, 1.44), 'tongue', .02); s.at('Tongue', (0, .22, 1.52), h)
+for n, k in (('L', -1), ('R', 1)): s = Shape(); s.ball(.1, (k * .38, 0, 1.12), 'leatherdark', seg=10); s.cyl(.05, .4, (k * .4, .22, 1.1), 'steel', rot=(90, 0, 0), seg=8, bevel=0); s.ball(.16, (k * .4, .5, 1.12), 'coral', (1, 1.15, 1), seg=14); s.ball(.07, (k * .4 - k * .13, .46, 1.2), 'coral', seg=8); s.cyl(.12, .1, (k * .4, .34, 1.1), 'cream', rot=(90, 0, 0), seg=12); s.at('Arm' + n, (k * .38, 0, 1.12), b)
+
+# Where the wires go ------------------------------------------------------------------------------------------------------------------------------------------------------
+from power import AT as W0, TERMS
+W = At(*W0); s = Shape(); s.cyl(5.2, 14, W(0, 0, -7.35), 'rock', r2=4., seg=11, bevel=0); s.cyl(4.1, .4, W(0, 0, -.4), 'ground', seg=11, bevel=.05); bx(s, W, (2.8, 4., 2.5), (.1, .3, 1.05), 'brick', .04); bx(s, W, (3.2, 4.4, .2), (.1, .3, 2.4), 'roof', .04); bx(s, W, (.1, 1.2, 1.9), (-1.33, 1.3, .75), 'door', .02); bx(s, W, (.1, 1.7, 1.2), (-1.33, -.6, 1.15), 'pit', .01)
+bx(s, W, (.12, 3.3, .6), (-1.42, .2, 2.16), 'mustard', .02); words(s, W, 'YARD POWER', .4, (-1.5, .2, 2.14), 'black', 'STENCIL.TTF'); bx(s, W, (.06, .7, .5), (-1.4, 2.0, 1.1), 'cream', .01); words(s, W, 'DO NOT\nLICK', .15, (-1.44, 2.0, 1.12), 'red', 'ariblk.ttf', .01); s.cyl(.24, 2.4, W(.7, 1.6, 3.4), 'metal', seg=12); s.cyl(.34, .16, W(.7, 1.6, 4.6), 'metal', seg=12)
+[bx(s, W, (.14, .14, 5.), (1.6, k * 2.1, 1.9), 'steeldark') for k in (-1, 1)]; [bx(s, W, (.16, 4.5, .16), (1.6, 0, z), 'steeldark') for z in (3.2, 4.)]; [rod(s, W(1.6, -2.1, 3.2), W(1.6, 2.1, 4.), .04, 'steeldark'), rod(s, W(1.6, 2.1, 3.2), W(1.6, -2.1, 4.), .04, 'steeldark')]
+for x, y, z in TERMS: [s.cyl(.09 - .015 * (k % 2), .07, W(x, y, z - .28 + k * .07), 'booth' if 0 else 'ice', seg=10, bevel=0) for k in range(4)]
+s.cyl(.42, 1.1, W(-.6, -2.7, .4), 'steeldark', seg=14); [s.ring(.44, .04, W(-.6, -2.7, z), 'metal', seg=14, around=5) for z in (.1, .45, .8)]; s.cyl(.06, .4, W(-.6, -2.7, 1.1), 'ice', seg=8, bevel=0); s.at('Power')
+s = Shape(); c = W(-1.36, -.6, 1.15); s.ring(.46, .06, (0, 0, 0), 'coral', (0, 90, 0), 20, 6); [s.box((.05, .07, .9), (0, 0, 0), 'coral', .01, (a, 0, 0)) for a in (0, 60, 120)]; s.ball(.1, (0, 0, 0), 'brass', seg=8); m_ = s.at('Flywheel'); m_.location = c; m_.rotation_euler = (0, 0, math.radians(W.a))
+s = Shape(); m0 = W(-1.3, 1.2, 3.1); f0 = F(1.7, -2.1, 4.1); g0 = GC(1.2, -2.7, 5.95); m1 = M(.2, 2.9, 4.5); [rod(s, (q[0], q[1], q[2] - .55), q, .045, 'steeldark') or s.ball(.08, q, 'ice', seg=8) for q in (m0, f0, g0, m1)]; [wire(s, a, b, g_, .032) for a, b, g_ in ((m0, f0, .7), (f0, g0, .8), (m0, m1, .5))]; s.at('Feeds')
+
 # What people have lost. Each stands about .3 high with its middle at the origin ------------------------------------------------------------------
 def thing(n, f): s = Shape(); f(s); s.at('Lost%d' % n)
 thing(0, lambda s: (s.box((.14, .34, .1), (0, 0, .02), 'coral', .04), s.box((.12, .14, .16), (0, -.09, .1), 'coral', .03), [s.cyl(.045, .05, (x * .06, y, -.07), 'mustard', rot=(0, 90, 0), seg=10, bevel=.005) for x in (-1, 1) for y in (-.11, .11)]))   # a skate

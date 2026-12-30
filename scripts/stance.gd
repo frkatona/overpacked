@@ -20,6 +20,8 @@ var _skid := 0.
 var _off := 0.              # setting off
 var _air := 0.
 var _somersault := 9.
+var middle := .8            # what turns when one goes head over heels: lower down, rolled up
+var rolling := 9.           # over one shoulder and up again, 0 to 1
 var _hero := 0.             # one knee and one fist on the ground
 var _glance := Vector2.ZERO
 var _squash := 0.
@@ -33,19 +35,23 @@ const BY := {shield = ["knock", "scan", "hitch", "shoulder"], one = ["toss", "sh
 
 func _init(who: Hero) -> void: h = who
 func jumped(again: bool) -> void: _squash = -.2; _hero = 0.; if again: _somersault = 0.
+func rolled() -> void: rolling = 0.; _hero = 0.; _skid = 0.; _off = 0.; Studio.it.hurry(); Fx.skirt(h.game, h.global_position, 5, 3.4, .3)
+## Chin on the chest, knees up, and round.
+func roll(P_: Dictionary) -> void:
+	var f := clampf(rolling, 0., 1.); var k := sin(f * PI); var tight := smoothstep(0., .22, f) * (1. - smoothstep(.72, 1., f)); P_.flip = -smoothstep(.02, .92, f) * TAU; P_.crouch = maxf(P_.crouch, tight); P_.ll = 1.95 * tight; P_.lr = 1.75 * tight; P_.lean = Vector3(-.85 * tight, 0, .12 * k); P_.head = Vector3(-.55 * tight, 0, 0); P_.turn = .2 * k; P_.r = Vector3(1.25, .75, 0) * tight; P_.l = Vector3(1.25, -.75, 0) * tight; P_.wrist = -2.4; P_.bob = -.36 * tight; P_.splay = .05; P_.across = 0.; P_.size = Vector3(1. + .08 * k, 1. - .22 * k, 1. + .08 * k); P_.tip = 0.; P_.e = .8; middle = lerpf(.8, .46, tight)
 func _landed() -> void:
 	_squash = clampf(.12 - _fell / 34., .2, .58)
 	if _fell < -15.5 and not _plunged: _hero = .5
 func _arc(f: float, a: float, b: float) -> float: return sin(clampf((f - a) / (b - a), 0., 1.) * PI)   # up and down again between two moments
 
 func pose(dt: float, run: float) -> Dictionary:
-	_t += dt; var t := _t; var w := clampf(run / Hero.SPEED, 0., 1.45); going = lerpf(going, run, 1. - exp(-dt * 7.)); var ahead := h.velocity.normalized().dot(h.forward()) if run > .4 else 1.; _step += dt * (4.4 + run * 1.12) * (-1. if busy_feet() and ahead < -.3 else 1.); var q := sin(_step); var c := cos(_step); var floor_: bool = h._on_floor; var foes: bool = h.game.fighting() and h.near(10.) != null; var busy: bool = h._swing_shown >= 0. or h.blocking or h.plunging or h._dash > 0. or h.fin != null or h.down or h._stagger > .3
+	middle = .8; _t += dt; var t := _t; var w := clampf(run / Hero.SPEED, 0., 1.45); going = lerpf(going, run, 1. - exp(-dt * 7.)); var ahead := h.velocity.normalized().dot(h.forward()) if run > .4 else 1.; _step += dt * (4.4 + run * 1.12) * (-1. if busy_feet() and ahead < -.3 else 1.); var q := sin(_step); var c := cos(_step); var floor_: bool = h._on_floor; var foes: bool = h.game.live() and h.near(10.) != null; var busy: bool = h._swing_shown >= 0. or h.blocking or h.plunging or h._dash > 0. or h.fin != null or h.down or h._stagger > .3
 	P = {r = Vector3(.25, 0, -.28), l = Vector3(.15, 0, .3), ll = .14, lr = -.14, splay = .08, lean = Vector3.ZERO, turn = 0., wrist = -1.15, bob = 0., sway = 0., tilt = 0., crouch = 0., head = Vector3.ZERO, spin = 0., flip = 0., tip = 0., size = Vector3.ONE, e = 1. - exp(-dt * 18.), arm = 1., arm_l = 1., guard = Vector3(-.1, 1.2, 0), lift = 0., roll = 0., across = 0., great = 1., toss = 0., bare = false}
 	# What has just changed
 	var turning := angle_difference(_yaw, h.yaw) / maxf(dt, .001); _yaw = h.yaw; _bank = lerpf(_bank, clampf(turning * .085, -.5, .5) * w, 1. - exp(-dt * 9.)); var slower := (_speed - run) / maxf(dt, .001)
 	if floor_ and slower > 24. and _speed > 4.6 and run < 4.4 and not busy: _skid = .3; Fx.skirt(h.game, h.global_position + h.forward() * .4, 5, 2.6, .28); if h.mine: Sfx.play("dash", null, .25, .7)
 	if floor_ and run > 2.4 and _speed <= 2.4 and not busy: _off = .16; Fx.burst(h.game, h.global_position - h.forward() * .3, "dust", 4, 2.6, .28)
-	_speed = run; _skid -= dt; _off -= dt; _hero -= dt; _somersault += dt / .4
+	_speed = run; _skid -= dt; _off -= dt; _hero -= dt; _somersault += dt / .4; if rolling < 1.: var was := rolling; rolling += dt / .42; if was < .45 and rolling >= .45: Fx.skirt(h.game, h.global_position, 6, 3., .3); if h.mine: Sfx.play("land", null, .35, 1.3)
 	if floor_ and not _was_up: _landed()
 	if not floor_: _fell = h.velocity.y; _plunged = h.plunging
 	_was_up = floor_; _air = 0. if floor_ else _air + dt; _squash = lerpf(_squash, 0., 1. - exp(-dt * (9. if _squash > 0. else 6.)))

@@ -12,6 +12,7 @@ global uniform vec4 door_plane_a; global uniform vec4 door_plane_b;
 void vertex() {
 	vec4 v = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0., cell.w, 0.), 1.); float l = length(v.xyz); vec4 c = PROJECTION_MATRIX * vec4(v.xyz * max(.2, l - .75) / l, 1.);
 	float big = 1.; bool gone = false; if ((CAMERA_VISIBLE_LAYERS & 12288u) != 0u) { big = clamp(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5 / max(.3, -v.z) / max(1., ppm), .1, 6.); vec4 q = (CAMERA_VISIBLE_LAYERS & 4096u) != 0u ? door_plane_a : door_plane_b; gone = dot(MODEL_MATRIX[3].xyz + vec3(0., cell.w, 0.), q.xyz) < q.w; }
+	else { float want = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5 / max(.3, -v.z) / max(1., ppm); if (want > 1.12) big = min(want, 4.); }
 	vec2 at = floor((c.xy / c.w * .5 + .5) * VIEWPORT_SIZE) + VERTEX.xy * vec2(1., sign(PROJECTION_MATRIX[1][1])) * cell.z * big; POSITION = vec4((at / VIEWPORT_SIZE * 2. - 1.) * c.w, c.z, c.w); UV = vec2(VERTEX.x + .5, .5 - VERTEX.y);
 	if (v.z > -.3 || gone) POSITION = vec4(2., 2., 2., 1.);
 }
