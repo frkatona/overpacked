@@ -152,13 +152,13 @@ func setup(a: Arena, model: Node3D) -> void:
 	for c in cars: c.visible = false; c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _springs.append(Spring.of(c))
 	for n in ["Handle", "Needle", "Gate"]: _parts[n] = cars[0].find_child(n, true, false); _parts[n + "0"] = _parts[n].position
 	for n in ["Tongues", "SigStop", "SigGo"]: _parts[n] = model.find_child(n); _parts[n + "0"] = _parts[n].position; _parts[n].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for l in LEVERS: _swing[l] = {n = model.find_child("Lever_" + l), axis = Arena.train_way(), at = _lean(l), v = 0., stiff = 420., soft = 13.}
+	for l in LEVERS: var own: Node3D = cars[0].find_child("Lever_" + l, true, false); _swing[l] = {n = own if own else model.find_child("Lever_" + l), axis = Vector3.RIGHT if own else Arena.train_way(), at = _lean(l), v = 0., stiff = 420., soft = 13.}
 	_swing.arm = {n = model.find_child("Arm"), axis = Arena.train_way(), at = .85, v = 0., stiff = 95., soft = 3.6}; for s in _swing.values(): s.n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; s.to = s.at
 	_beam = _lamp(13., .8); _inside = _lamp(4.6, 1.); _arc = _lamp(12., .7)
 	_steam = Fx.lasting(cars[0], Vector3(0, 3.05, 3.75), "pale:2", 1, 20, 1.5, .5, Vector3.UP * 2., .3)
 	# What can be stood on and walked into, while it goes slowly enough for that
 	for i in int(K.cars): var o := StaticBody3D.new(); o.collision_layer = 8; o.collision_mask = 0; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); _bodies.append(o)
-	for q in [[-1.35, 1.35, .2, FLOOR, .25, 3.8], [1.3, 1.82, .5, FLOOR, 1.17, 3.01], [-1.35, 1.35, FLOOR, 1.82, .1, .4], [-1.42, -1.2, FLOOR, 1.75, .25, 3.8], [1.22, 1.42, FLOOR, 1.75, .25, 1.18], [1.22, 1.42, FLOOR, 1.75, 3., 3.8], [-1.17, 1.17, .2, HOOD, 3.85, 9.3], [-1.37, 1.37, .2, FLOOR, 3.8, 9.55], [-.96, -.48, FLOOR, 1.68, .56, 1.2]]: _box(q)
+	for q in [[-1.35, 1.35, .2, FLOOR, .25, 3.8], [1.3, 1.82, .5, FLOOR, 1.17, 3.01], [-1.35, 1.35, FLOOR, 1.82, .1, .4], [-1.42, -1.2, FLOOR, 1.75, .25, 3.8], [1.22, 1.42, FLOOR, 1.75, .25, 1.18], [1.22, 1.42, FLOOR, 1.75, 3., 3.8], [-1.17, 1.17, .2, HOOD, 3.85, 9.3], [-1.37, 1.37, .2, FLOOR, 3.8, 9.55], [-.96, -.48, FLOOR, 1.68, .56, 1.2], [-1.35, -.98, FLOOR, 1.6, 1.7, 3.1]]: _box(q)
 	for i in range(1, int(K.cars)): _box([-1.37, 1.37, .2, ROOF, i * K.gap + .25, i * K.gap + 9.55])
 	_gate_shape = _box([1.32, 1.46, FLOOR, 1.7, 1.17, 3.01]); reset()
 func _box(q: Array) -> CollisionShape3D: var b := BoxShape3D.new(); b.size = Vector3(q[1] - q[0], q[3] - q[2], q[5] - q[4]); var c := CollisionShape3D.new(); c.shape = b; var i := int((q[4] + q[5]) / 2. / K.gap); c.position = Vector3((q[0] + q[1]) / 2., (q[2] + q[3]) / 2., (q[4] + q[5]) / 2. - K.gap * (i + .5)); _bodies[i].add_child(c); return c
@@ -172,7 +172,7 @@ static func _run(t: float) -> Dictionary: return {gone = false, t = t, x = START
 ## Every lever where it belongs, without a sound.
 func _shown() -> void:
 	for l in LEVERS: _swing[l].to = _lean(l)
-	_swing.arm.to = 0. if sets.halt else .85; _tongue_to = float(sets.points)
+	_swing.arm.to = 0. if sets.halt else .85
 static func tidy() -> void: it = null; before = {}
 
 # Deciding, on the host ------------------------------------------------------------------------------
@@ -220,7 +220,7 @@ func worked(p: int, what: String, to: int) -> void:
 	if what != "let" and (h == null or h.down or not game.phase in [game.PACK, game.FIGHT, game.PAY]): return
 	match what:
 		"halt", "points", "pace":
-			if h.position.distance_to(_desk()) > 6. or what == "points" and busy(t): _tell(); return
+			if h.position.distance_to(_desk()) > 6. if what == "halt" else not h.aboard: _tell(); return   # stopping it is for whoever waits; the rest for whoever is on it
 			sets[what] = clampi(to, 0, 2 if what == "pace" else 1)
 		"flag":
 			if h.position.distance_to(Town.at(Vector2(Town.data.flag[0], Town.data.flag[1]))) > 6.: _tell(); return
@@ -257,7 +257,7 @@ static func _desk() -> Vector3: var d: Dictionary = Arena.data.desk; return Aren
 func near(h: Hero) -> Dictionary:
 	if h == null or h.down or not h.visible: return {}
 	var all_ := []; var best := {}; var least := 1.75
-	if h.aboard: all_ = [{id = "handle", at = world(Vector3(-.72, FLOOR + 1.7, .88), seen)}, {id = "horn", at = world(Vector3(.5, FLOOR + 1.55, .5), seen)}]
+	if h.aboard: all_ = [{id = "handle", at = world(Vector3(-.72, FLOOR + 1.7, .88), seen)}, {id = "horn", at = world(Vector3(.5, FLOOR + 1.55, .5), seen)}, {id = "points", at = world(Vector3(-1.1, FLOOR + 1.7, 2.), seen)}, {id = "pace", at = world(Vector3(-1.1, FLOOR + 1.7, 2.8), seen)}]
 	else: for l in Arena.data.desk.levers: all_.append({id = l.id, at = Arena.under_world(Vector2(Arena.data.desk.u, l.w), Arena.u.floor + 1.8)})
 	for c in all_:
 		if absf(c.at.y - 1.8 - h.position.y) > 1.6: continue
@@ -269,9 +269,7 @@ func use(h: Hero) -> bool:
 	var c := near(h); if c.is_empty(): return false
 	match c.id:
 		"halt": ask("halt", 1 - sets.halt)
-		"points":
-			if busy(Net.now()): _swing.points.v += 7. * (1 if sets.points == 0 else -1); Sfx.play("lever", c.at, .7, 1.35); Sfx.play("nope", c.at); game.hud.say("Locked. There's a train on it"); game.shake(.08); return true
-			ask("points", 1 - sets.points)
+		"points": ask("points", 1 - sets.points)
 		"pace": ask("pace", (sets.pace + 1) % 3)
 		"handle":
 			if driver: game.hud.say("%s has the handle" % (game.seats[driver].name if game.seats.has(driver) else "Somebody")); return true
@@ -311,8 +309,8 @@ func answer(what: String, by: int) -> void:
 			var id := what.get_slice("_", 1); var post: Vector3 = Line.post(id) + Vector3.UP * 2.; Sfx.play("lever", post, .9, 1.2); get_tree().create_timer(.16).timeout.connect(func(): Sfx.play("relay", post, .7)); Fx.sparks(game, post, Vector3.UP, "gold:2", 5, 6., .13, 50.); below = h != null and h.position.distance_to(post) < 24.
 			say = ("" if h != null and h.aboard else "It couldn't wait. Put the flag out again") if what.begins_with("gone") else "It will stop for you. It has the whole week" if sets[what] else "Let it go by"
 		"bell": Line.it.ring(by)
-		"points": Sfx.play("points", _tongues()); say = "The short way round, through the dark" if sets.points else "The long way round, over the top"
-		"pace": Sfx.play("notch", _top("pace"), .8, .8 + .25 * sets.pace); say = ["Slow. It resents this", "As usual", "Express. Hold on to your hat"][sets.pace]
+		"points": below = h != null and h.aboard; say = ("Next time round: " if state(Net.now()).x > K.points - 1. else "") + ("the short way, through the dark" if sets.points else "the long way, over the top"); say = say.left(1).to_upper() + say.substr(1)   # past the points it's too late for this one
+		"pace": below = h != null and h.aboard; Sfx.play("notch", _top("pace"), .8, .8 + .25 * sets.pace); say = ["Slow. It resents this", "As usual", "Express. Hold on to your hat"][sets.pace]
 		"take": Sfx.play("lever", world(Vector3(-.72, 2., .9), Net.now()), .7, 1.2); say = "Dead man's handle. Don't let go" if mine else "%s has the handle" % _name(by)
 		"let": Sfx.play("hiss", world(Vector3(0, .5, 2.), Net.now()), .6); say = "The 11:40 knows the way" if mine else ""
 		"notch":
@@ -359,6 +357,7 @@ func _levers(dt: float) -> void:
 		var w: Dictionary = _swing[k]; for i in 3: w.v += ((w.to - w.at) * w.stiff - w.v * w.soft) * minf(dt, .05) / 3.; w.at += w.v * minf(dt, .05) / 3.
 		w.n.basis = Basis(w.axis, w.at)
 	_parts.SigStop.visible = _swing.arm.at < .4; _parts.SigGo.visible = not _parts.SigStop.visible
+	if _tongue_to != float(sets.points) and not busy(seen): _tongue_to = float(sets.points); Sfx.play("points", _tongues())   # not from under a train
 	if _tongue != _tongue_to:
 		_tongue = move_toward(_tongue, _tongue_to, dt / .55); if randf() < dt * 24.: Fx.sparks(game, _tongues() + Vector3(randf_range(-.7, .7), 0, randf_range(-.6, .6)), Vector3.UP, "gold:2", 3, 5., .12, 60.)
 		if _tongue == _tongue_to: Fx.sparks(game, _tongues(), Vector3.UP, "gold:2", 12, 9., .18, 70.); Fx.skirt(game, _tongues(), 7, 3., .26); Arena.blast(_tongues() + Vector3.UP, 5., 6.); var h: Hero = game.me(); if h and h.position.distance_to(_tongues()) < 12.: game.shake(.14); Hands.buzz(.2, .8, .12)
@@ -470,9 +469,9 @@ func feel(cam: Camera3D, h: Hero, dt: float) -> void:
 
 func says(id: String) -> String:
 	match id:
-		"halt": return "{use} Let it through" if sets.halt else "{use} Stop the 11:40 here"
-		"points": return "{use} Send it the long way, over the top" if sets.points else "{use} Send it the short way, through the dark"
-		"pace": return "{use} Speed: " + ["slow. As usual?", "as usual. Express?", "express. Slow?"][sets.pace]
+		"halt": return "{use} Don't stop the train here" if sets.halt else "{use} Stop the train here"
+		"points": return "{use} Route: " + ("short. Switch to long" if sets.points else "long. Switch to short")
+		"pace": return "{use} Speed: " + ["slow. Switch to normal", "normal. Switch to fast", "fast. Switch to slow"][sets.pace]
 		"handle": return "{use} Take the dead man's handle" if not driver else "%s has the handle" % _name(driver)
 	return "{use} Pull the chain"
 func paint(on: CanvasItem, hud: Hud, h: Hero) -> void:

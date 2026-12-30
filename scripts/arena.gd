@@ -21,8 +21,7 @@ var evening: Evening
 var pads: Pads
 var signs: Signs
 static var hill: Dictionary = data.hill       # the one with the shrine on it, which counts as a part of the ground
-var _down: Node3D
-var _up: Node3D
+var _steps := []             # the escalator's, down and up
 var _springs := []           # {spring, at, far}: everything that hangs in the yard
 var _gusts := -1
 var _lamps := []
@@ -46,7 +45,7 @@ func _ready() -> void:
 	for l in data.lamps: var o := OmniLight3D.new(); o.position = Vector3(l[0], l[1], l[2]) * Vector3(.96, 1, .96); o.light_color = Color(0, 1, 0); o.light_energy = 2.2; o.omni_range = 6.5; o.omni_attenuation = 1.2; add_child(o)
 	var body := StaticBody3D.new(); body.collision_layer = 1; body.collision_mask = 0; add_child(body)
 	_ground_shapes(body); var see := StaticBody3D.new(); see.collision_layer = 4; see.collision_mask = 0; add_child(see); _under_shapes(body, see); Doors.setup(); doors = Doors.new(); add_child(doors)
-	_down = model.find_child("StepsDown"); _up = model.find_child("StepsUp"); train = Train.new(); add_child(train); train.setup(self, model)
+	_lay_steps(model.find_child("Step")); train = Train.new(); add_child(train); train.setup(self, model)
 	for k in Doors.all:
 		var t: Node3D = model.find_child(k.trunk); var q: Node3D = t if not t.has_meta("used") else t.duplicate(); t.set_meta("used", true); if q.get_parent() == null: model.add_child(q)
 		q.transform = Transform3D(Basis((k.up as Vector3).cross(-(k.out as Vector3)).normalized(), k.up, -(k.out as Vector3)), k.foot)
@@ -100,7 +99,8 @@ func _under_shapes(body: Node3D, see: Node3D) -> void:
 		var a: float = minf(k * u.sw, k * u.tw); var b: float = maxf(k * u.sw, k * u.tw); _box(body, u.s0, u.s0 + .5, a, b, u.bed, u.ceil); _box(body, u.s0, u.s1 + .4, minf(k * u.sw, k * (u.sw + .4)), maxf(k * u.sw, k * (u.sw + .4)), u.floor, u.ceil)
 		_box(body, u.s1, u.s1 + .4, minf(k * u.ew, k * u.sw), maxf(k * u.ew, k * u.sw), u.floor, u.ceil); _box(body, u.s1, u.e1 + .1, minf(k * u.ew, k * (u.ew + .3)), maxf(k * u.ew, k * (u.ew + .3)), u.floor, -.02); _box(see, u.hole, u.e1 + .1, minf(k * (u.ew + .08), k * (u.ew + .34)), maxf(k * (u.ew + .08), k * (u.ew + .34)), 0., .85)
 	_box(see, u.hole - .25, u.hole + .02, -u.ew - .3, u.ew + .3, 0., .85)
-	_box(see, data.desk.u - .28, data.desk.u + .28, -1.32, 1.32, u.floor, u.floor + .72)
+	for k in [-u.ew + .1, 0., u.ew - .1]: _box(see, u.e1 - .1, u.e1 + .6, k - .11, k + .11, 0., .85); _box(see, u.e0 - 1.65, u.e0, k - .11, k + .11, u.floor, u.floor + .7)
+	_box(see, data.desk.u - .28, data.desk.u + .28, -data.desk.half - .05, data.desk.half + .05, u.floor, u.floor + .72)
 	# The line goes on both ways, and whoever likes can walk it: over the valley, and in under the office
 	_box(body, data.train.u - 2.3, data.train.u + 2.3, u.tw, data.train.deck, u.bed - .6, u.bed); _box(body, u.t0 - .4, u.s0 + .4, -data.train.tube, -u.tw, u.bed - .6, u.bed); _box(body, u.t0 - .4, u.s0 + .4, -data.train.tube, -u.tw, u.ceil, u.ceil + .3); var mon: Array = Line.D.zones[0].rects[0]   # it comes out again at the far end, and Monday opens off it
 	for q in [[u.t0 - .4, u.t0, -data.train.tube, -u.tw, u.ceil], [u.s0, u.s0 + .4, -data.train.tube, mon[2], u.ceil], [u.s0, u.s0 + .4, mon[2], mon[3], u.floor - .02], [u.s0, u.s0 + .4, mon[3], -u.tw, u.ceil]]: _box(body, q[0], q[1], q[2], q[3], u.bed, q[4])
@@ -136,7 +136,7 @@ func _process(_d: float) -> void:
 	# Every so often he gets as far as standing up. On the last night he manages it.
 	var q := fmod(Net.now(), 19.); var g := get_parent(); var up: float = 1. if g.has_method("last_fight") and g.last_fight() else smoothstep(11., 14.5, q) - smoothstep(16., 16.4, q); _shade.scale.y = 1. + .42 * up; _shade.rotation.z = sin(Net.now() * .7) * .03
 	for p in data.pads: p.node.scale.y = lerpf(p.node.scale.y, 1., .12)
-	_swing(_d); var s := fposmod(Net.now() * u.belt / Vector2(.5, -u.floor / 18.).length(), 1.); var stair := under_world(Vector2(.5, 0), -u.floor / 18.); _down.position = -stair * s; _up.position = stair * s
+	_swing(_d); _run_steps()
 static func on_ring(p: Vector3) -> bool: var r := Vector2(p.x, p.z).length(); return p.y < .6 and p.y > -.2 and r > data.ring.inner - .2 and r < data.ring.outer + .2
 
 # Underneath ------------------------------------------------------------------------------
@@ -162,6 +162,20 @@ static func belt(p: Vector3) -> Vector3:
 	if Town.here(p): return Town.belt(p)
 	var l := under_local(p); if absf(l.y) > u.ew or l.x < u.e0 or l.x > u.e1 or absf(p.y - ramp(l.x)) > .5: return Vector3.ZERO
 	return under_world(Vector2(u.e1 - u.e0, 0), -u.floor).normalized() * u.belt * (-1. if l.y < 0. else 1.)
+## The escalator's steps: one of them many times over. Each rises along the slope, and levels out at both ends, to come out of the floor below and go in under the plate above.
+func _lay_steps(step: MeshInstance3D) -> void:
+	var m: Mesh = step.mesh.duplicate(); for i in m.get_surface_count(): m.surface_set_material(i, step.get_surface_override_material(i))
+	step.visible = false
+	for k in 2:
+		var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.mesh = m; q.instance_count = roundi((u.e1 - u.e0) / .5) + 2; var n := MultiMeshInstance3D.new(); n.multimesh = q; n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(n); _steps.append(q)
+	_run_steps()
+## How high the top of a step is whose front edge is so far out.
+static func step_top(x: float) -> float:
+	var y: float = u.floor + (x - u.e0) * -u.floor / (u.e1 - u.e0) + .08; var hi := -.005; var lo: float = u.floor - .03
+	y = minf(y, hi) - pow(maxf(0., .3 - absf(y - hi)), 2.) / 1.2; return maxf(y, lo)
+func _run_steps() -> void:
+	var s := fposmod(Net.now() * u.belt / Vector2(.5, -u.floor / 18.).length(), 1.) * .5
+	for k in 2: for i in _steps[k].instance_count: var x: float = u.e0 - .5 + i * .5 + (s if k else .5 - s); _steps[k].set_instance_transform(i, Transform3D(Basis(), under_world(Vector2(x, .86 if k else -.86), step_top(x))))
 ## The head of the train along the track, or INF while there isn't one. It comes out of the valley and goes in under the office.
 static func train_at(t: float) -> float: return Train.at(t)
 ## The camera stays on the platform while the train goes by, and a little before.
@@ -284,7 +298,7 @@ static func nearest(zone: int, p: Vector3, margin := .7) -> Vector3:
 	if zone == WOOD or Wood.inside(p): var q: Vector3 = Wood.push_out(Vector3(p.x, Wood.Y, p.z), margin); return Vector3(q.x, Wood.Y, q.z)
 	if zone >= STATION:
 		var l := under_local(p)
-		if zone == STATION: if l.x < data.desk.u + .9 and absf(l.y) < 2.1: l.y = 2.1 if l.y > 0. else -2.1   # not behind the levers
+		if zone == STATION: if l.x < data.desk.u + .9 and absf(l.y) < data.desk.half + .8: l.y = (data.desk.half + .8) * (1. if l.y > 0. else -1.)   # not behind the levers
 		if zone == STATION: return under_world(Vector2(clampf(l.x, u.s0 + margin, u.e0 - .2 if absf(l.y) < u.ew + margin else u.s1 - margin), clampf(l.y, -u.sw + margin, u.sw - margin)), u.floor)
 		if zone == TRACK: return under_world(Vector2(clampf(l.x, u.t0 + margin, u.s0 - margin), clampf(l.y, 2. - data.train.tube, u.sw) if l.y < 40. else clampf(l.y, Town.data.w0 + 1., Town.data.w1 - 1.)), u.bed)
 		l = Vector2(clampf(l.x, u.hole + .7, u.e1 - .4), -u.ew / 2.) if p.y > -.9 else Vector2(clampf(l.x, u.e0 + .3, u.e1 - .4), clampf(l.y, .4, u.ew - .3)); return under_world(l, ramp(l.x))
@@ -315,7 +329,7 @@ static func push_out(p: Vector3, r: float) -> Vector3:
 		else:
 			l.y = clampf(l.y, -u.sw + r, u.sw - r)
 			if l.x > u.e0 and absf(l.y) < u.ew + r and p.y < ramp(l.x) - .7: l.x = u.e0 - .1   # not under the escalator
-			var dx: float = l.x - data.desk.u; var dy: float = absf(l.y) - 1.3   # and round the levers
+			var dx: float = l.x - data.desk.u; var dy: float = absf(l.y) - data.desk.half   # and round the levers
 			if absf(dx) < .25 + r and dy < r:
 				if .25 + r - absf(dx) < r - dy: l.x = data.desk.u + (.25 + r) * (1. if dx > 0. else -1.)
 				else: l.y = (1.3 + r) * (1. if l.y > 0. else -1.)

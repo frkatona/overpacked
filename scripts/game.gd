@@ -39,6 +39,7 @@ var _film := {}
 var _bowed := 0.             # how far the camera has come up behind whoever kneels
 var timing := true           # whether the ring shows when to press again
 var flashes := true          # whether a parry may change all the colours for a moment
+var dither_far := .6          # how much weaker they are on what is near
 var dots := false            # whether the dots of the shading stay on things, or lie on the screen
 var dither := .7             # how strong the ones on the screen are
 var _flash_for := 0.
@@ -84,8 +85,8 @@ var _want_ready := 0        # what was said about being ready while there was no
 
 func _ready() -> void:
 	luck.randomize(); if Net.args.has("seed"): luck.seed = int(Net.args.seed); seed(int(Net.args.seed))
-	var kept := ConfigFile.new(); if kept.load(Net.cfg) == OK: sensitivity = kept.get_value("me", "mouse", 1.); turning = kept.get_value("me", "stick", 1.); flashes = kept.get_value("me", "flashes", true); rumbles = kept.get_value("me", "rumbles", true); Hands.shaking = rumbles; timing = kept.get_value("me", "timing", true); films = kept.get_value("me", "films", true); dots = kept.get_value("me", "dots", false); dither = kept.get_value("me", "dither", dither); shaking = kept.get_value("me", "shaking", shaking)
-	Display.start(get_window()); Look.setup(); Look.stick(dots); Look.dither(dither); add_child(Studio.new()); arena = Arena.new(); add_child(arena)
+	var kept := ConfigFile.new(); if kept.load(Net.cfg) == OK: sensitivity = kept.get_value("me", "mouse", 1.); turning = kept.get_value("me", "stick", 1.); flashes = kept.get_value("me", "flashes", true); rumbles = kept.get_value("me", "rumbles", true); Hands.shaking = rumbles; timing = kept.get_value("me", "timing", true); films = kept.get_value("me", "films", true); dots = kept.get_value("me", "dots", false); dither = kept.get_value("me", "dither", dither); dither_far = kept.get_value("me", "dither_far", dither_far); shaking = kept.get_value("me", "shaking", shaking)
+	Display.start(get_window()); Look.setup(); Look.stick(dots); Look.dither(dither, dither_far); add_child(Studio.new()); arena = Arena.new(); add_child(arena)
 	camera = Camera3D.new(); camera.fov = 62; camera.far = 400; camera.cull_mask = 0xFFFFF & ~Doors.HIDE; camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(camera); camera.make_current(); _light()
 	hud = Hud.new(); hud.game = self; add_child(hud)
 	Net.opened.connect(_opened); Net.closed.connect(func(_w): _close()); Net.lost.connect(_lost); Net.moved.connect(_moved); Net.goodbye = func(): _farewell.rpc()
@@ -156,19 +157,26 @@ func clang() -> void:
 	if flashes and Net.clock() > _flash_again: _flash_for = .16; _flash_again = Net.clock() + .9; recolour()
 
 ## The camera goes round to the side and nearer while a string is ended, since it's worth seeing. How far round, how long, and whether there are bars above and below.
-func cinema(round_: float, long: float, bars := false) -> void:
+func cinema(round_: float, long: float, bars := false, goal := -1) -> void:
 	if not films: return
-	_film = {round = round_, long = long, t = 0., bars = bars, side = 1. if angle_difference(yaw, me().yaw if me() else yaw) <= 0. else -1.}; film_from([round_, .5])
-## The first of these ways round that has room for a camera, on either side; or else the one with the most.
+	_film = {round = round_, long = long, t = 0., bars = bars, goal = goal, side = 1. if angle_difference(yaw, me().yaw if me() else yaw) <= 0. else -1.}; film_from([round_, .5])
+## The first of these ways round, on either side, that has room for a camera and shows whoever does it and who it's done to; or else the best there is, all the way round.
 func film_from(rounds: Array) -> void:
 	var h := me(); if h == null or _film.is_empty(): return
 	var most := 0.; var pick := [_film.round, _film.side]; var from := h.position + Vector3.UP * 1.05; var space := get_world_3d().direct_space_state
-	for r in rounds:
+	for r in rounds + [.9, 1.3, .35, 1.7, 2.1, 2.5, 2.9]:
 		for s in [_film.side, -_film.side]:
-			var q := PhysicsShapeQueryParameters3D.new(); q.shape = SphereShape3D.new(); q.shape.radius = .55; q.transform = Transform3D(Basis(), from); q.motion = Basis(Vector3.UP, h.yaw + r * s) * Basis(Vector3.RIGHT, -.1) * Vector3(.2, .1, 5.); q.collision_mask = 1
-			var room: float = space.cast_motion(q)[0]; if room > most + .02: most = room; pick = [r, s]
-			if most > .85: _film.round = pick[0]; _film.side = pick[1]; return
+			var q := PhysicsShapeQueryParameters3D.new(); q.shape = SphereShape3D.new(); q.shape.radius = .55; q.transform = Transform3D(Basis(), from); q.motion = Basis(Vector3.UP, h.yaw + r * s) * Basis(Vector3.RIGHT, -.1) * Vector3(.2, .1, 5.); q.collision_mask = 5
+			var room: float = space.cast_motion(q)[0]; var much := room + (1. if room > .5 and film_shows(from + q.motion * room, h.yaw + r * s) else 0.); if much > most + .02: most = much; pick = [r, s]
+			if most > 1.85: _film.round = pick[0]; _film.side = pick[1]; return
 	_film.round = pick[0]; _film.side = pick[1]
+## Whether from there, turned that way, both can be seen.
+func film_shows(eye: Vector3, turned: float) -> bool:
+	var h := me(); var seen := [[h.position + Vector3.UP * 1.05, .3]]; var m: Monster = monsters.get(_film.get("goal", -1)); if m and m.alive() and m.position.distance_to(h.position) < 6.: seen.append([m.chest(), m.k.r + .45])
+	for q in seen:
+		var d: Vector3 = q[0] - eye; if Vector2(d.x, d.z).normalized().dot(Vector2(-sin(turned), -cos(turned))) < .76: return false
+		if d.length() > q[1] + .2 and not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, q[0] - d.normalized() * q[1], 5)).is_empty(): return false
+	return true
 ## How much of that there is just now.
 func film() -> float: return smoothstep(0., .16, _film.t) * (1. - smoothstep(_film.long - .22, _film.long, _film.t)) if _film else 0.
 func me() -> Hero: return heroes.get(Net.id())
@@ -889,9 +897,10 @@ func _process(dt: float) -> void:
 	var who := h
 	if h.down: var up := heroes.values().filter(func(o): return not o.down and seats[o.peer].playing); if not up.is_empty(): who = up[_spectate % up.size()]
 	if _film and _stop <= 0.: _film.t += dt; if _film.t >= _film.long: _film = {}
+	if _film and _film.t > .12 and _film.t < _film.long - .35 and who == h and _film.t > _film.get("cut", -1.) + .25 and (camera.global_position.distance_to(h.body_at() + Vector3.UP) < 2.4 or not film_shows(camera.global_position, h.yaw + _film.round * _film.side)): _film.cut = _film.t; film_from([_film.round])   # they've gone behind something, or it has its back to the wall: from another side, then
 	_bowed = lerpf(_bowed, 1. if h.kneel >= 0. else 0., 1. - exp(-dt * 3.5)); var k := film() if who == h else 0.; var aim := yaw; if k > 0.: aim = lerp_angle(yaw, h.yaw + _film.round * _film.side, k)
 	var at := who.body_at(); var from := at + Vector3.UP * lerpf(1.45, 1.05, k); var turned := Basis(Vector3.UP, aim) * Basis(Vector3.RIGHT, lerpf(pitch, -.1, k)); var back := turned * Vector3(.55, .35, 5.6).lerp(Vector3(.2, .1, 5.), k) * lerpf(1., .8, _bowed)
-	var q := PhysicsShapeQueryParameters3D.new(); q.shape = SphereShape3D.new(); q.shape.radius = lerpf(.22, .55, minf(1., k * 5.)); q.transform = Transform3D(Basis(), from); q.motion = back; q.collision_mask = 1
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = SphereShape3D.new(); q.shape.radius = lerpf(.22, .55, minf(1., k * 5.)); q.transform = Transform3D(Basis(), from); q.motion = back; q.collision_mask = 5 if k > 0. else 1
 	if Town.here(at): for low in 3: if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty(): from.y -= .28; q.transform.origin = from   # under eaves there's no room for it over the head, and it would go straight through them
 	var hole := Doors.through(from, from + back)   # just come out of a trunk: the camera hasn't, and looks through it
 	if not hole.is_empty() and not Doors.all[hole[0]].flat and not Doors.all[Doors.all[hole[0]].to].flat:

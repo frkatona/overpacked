@@ -54,7 +54,7 @@ func _blow(ms: Array, much: float, push: Vector3, stun := .4, beat := 1, sound :
 	else: game.strike(hits, ""); Sfx.play(sound, null, .7, 1. + .04 * _n)   # one of many: nothing stands still for it
 func _about(p: Vector3, r: float) -> Array: return game.monsters.values().filter(func(m): return m.alive() and m.chest().distance_to(p) < r + m.k.r)
 func _begin() -> void:
-	if h.mine: game.cinema({ricochet = .9, draw = 1.2, crescent = .8, whirl = .7, barrage = .95, signature = .5, kick = .8}[what], long if what != "kick" else 9., what in ["draw", "signature", "crescent", "kick"]); game.hud.call_out(SAYS[what], "gold")
+	if h.mine: game.cinema({ricochet = .9, draw = 1.2, crescent = .8, whirl = .7, barrage = .95, signature = .5, kick = .8}[what], long if what != "kick" else 9., what in ["draw", "signature", "crescent", "kick"], goals[0] if goals else -1); game.hud.call_out(SAYS[what], "gold")
 	Studio.it.hurry()
 	match what:
 		"ricochet":

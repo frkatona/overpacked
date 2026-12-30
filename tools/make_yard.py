@@ -38,7 +38,7 @@ for a, r in ((51, 10.1), (178, 10.6), (267, 10.2)): x, y = pol(a, r); data['pads
 U = 357.5; FL, BED, CEIL = -6.2, -7.1, -1.0; SU0, SU1, SW = .6, 9.0, 8.2; TU0, TW = -3.4, 16.5; EU0, EU1, EW = 7.6, 16.6, 1.7; HU = 11.6; SLOPE = math.degrees(math.atan2(-FL, EU1 - EU0)); TR = (TU0 + SU0) / 2
 data['under'] = dict(yaw=U, floor=FL, bed=BED, ceil=CEIL, s0=SU0, s1=SU1, sw=SW, t0=TU0, tw=TW, e0=EU0, e1=EU1, ew=EW, hole=HU, belt=1.7, blocks=[], lamps=[])
 data['train'] = dict(period=29., speed=25., start=-120., end=90., gap=9.8, cars=3, long=9.3, u=TR, wide=1.45, high=3.7, rail=.14, mark=6.6, points=2.6, bend=4., side=-.45, tube=84.4, deck=168., joint=6.)
-DK = 1.72; data['desk'] = dict(u=DK, w=0., levers=[dict(id='halt', w=.8), dict(id='points', w=0.), dict(id='pace', w=-.8)])
+DK = 1.72; data['desk'] = dict(u=DK, w=0., half=.55, levers=[dict(id='halt', w=0.)])
 class At:
     """Somewhere on the yard: x goes outward from the middle, y across."""
     def __init__(s, a, r): s.a = a; s.R = Matrix.Rotation(math.radians(a), 4, 'Z'); s.o = Vector((*pol(a, r), 0))
@@ -177,11 +177,13 @@ for v in (-1, 1):   # a wall to lean on round the hole, and a sign over the way 
     s.box((EU1 - HU + .3, .24, .75), Q((EU1 + HU) / 2, v * (EW + .22), .36), 'brick', .05, Q.rot()); s.box((EU1 - HU + .4, .34, .14), Q((EU1 + HU) / 2, v * (EW + .22), .78), 'wall', .04, Q.rot()); s.box((.3, .3, 3.2), Q(EU1 + .1, v * (EW + .25), 1.6), 'metal', .05, Q.rot())
 s.box((.24, 2 * EW + .7, .75), Q(HU - .1, 0, .36), 'brick', .05, Q.rot()); s.box((.34, 2 * EW + .8, .14), Q(HU - .1, 0, .78), 'wall', .04, Q.rot()); s.box((.34, 4.3, .95), Q(EU1 + .1, 0, 3.3), 'beam', .06, Q.rot()); s.box((.4, 4.1, .75), Q(EU1 + .1, 0, 3.3), 'sign', .04, Q.rot())
 for yaw, o in ((90, .22), (-90, -.22)): s.text('TRAINS', .62, Q(EU1 + .1 + o, 0, 3.28), 'lamp', (90, 0, U + yaw), .03, 'C:/Windows/Fonts/ariblk.ttf')
-mk_(s, 'Escalator')
-for name, v, a in (('StepsDown', .86, 0), ('StepsUp', -.86, -1)):
-    s = Shape(); n = 18
-    for i in range(a, a + n + 2): t = FL + i * -FL / n + .08; s.box((.5, 1.44, .34), Q(EU0 + .25 + i * .5, v, t - .17), 'metal', .01, Q.rot()); s.box((.06, 1.44, .05), Q(EU0 + .03 + i * .5, v, t - .01), 'hazard', .005, Q.rot()); [s.box((.42, .03, .03), Q(EU0 + .27 + i * .5, v - .6 + k * .2, t + .005), 'steeldark', 0, Q.rot()) for k in range(7)]
-    mk_(s, name)
+mk_(s, 'Escalator'); s = Shape()
+for z, w, e in ((0, EU1, 1), (FL, EU0, -1)):   # where the handrails level out and turn down, above and below
+    r = EU1 - .4 if e > 0 else EU0 - .65; h = z + (.842 if e > 0 else .672)
+    for v in (-(EW - .1), 0, EW - .1): s.box((.95, .2, .1), Q(r + e * .45, v, h), 'black', .04, Q.rot()); s.cyl(.17, .2, Q(r + e * .9, v, h - .12), 'black', rot=(90, 0, U), seg=14, bevel=.02); s.box((.9, .1, h - z - .04), Q(r + e * .4, v, (h + z) / 2 - .02), 'metal', .03, Q.rot())
+mk_(s, 'Newels')
+# One step. Arena puts as many as it takes on their way (steps() in arena.gd): they come out of the floor below and go in under the plate above.
+s = Shape(); s.box((.5, 1.44, .34), Q(EU0 + .25, 0, -.17), 'metal', .01, Q.rot()); s.box((.06, 1.44, .05), Q(EU0 + .03, 0, -.01), 'hazard', .005, Q.rot()); [s.box((.42, .03, .03), Q(EU0 + .27, -.6 + k * .2, .005), 'steeldark', 0, Q.rot()) for k in range(7)]; s.at('Step', Q(EU0, 0, 0))
 s = Shape()   # the line goes on: over the valley on one side, and into the rock under the office on the other
 for a, b_ in ((-168, -TW + .3), (TW - .3, 80)): s.box((4.6, b_ - a, .5), Q(TR, (a + b_) / 2, BED - .3), 'brick2', .03, Q.rot()); [s.box((.3, b_ - a, .7), Q(TR + o, (a + b_) / 2, BED + .1), 'brick', .03, Q.rot()) for o in (-2.3, 2.3)]; [s.box((.13, b_ - a, .13), Q(TR + o, (a + b_) / 2, BED + .08), 'metal', 0, Q.rot()) for o in (-.72, .72)]
 for k in range(10): v = -26 - k * 14; s.box((3.4, 1.7, 22), Q(TR, v, BED - 11.4), 'brick', .05, Q.rot()); s.prism([(-3.4, 0), (3.4, 0), (2.2, 1.3), (0, 1.9), (-2.2, 1.3)], 3.2, Q(TR, v, BED - 2.4), 'brick2', .05, (0, 0, U + 90))
@@ -203,14 +205,14 @@ mk_(s, 'Branch'); s = Shape()
 for o, side in ((-.72, 1), (.72, -1)):   # the two tongues, which slide
     s.prism([(-.055, 0), (.055, 0), (.04, .13), (-.04, .13)], 2.0, Q(TR + o + side * .15, PT + 1.0, BED + .06), 'steel', .01, Q.rot()); s.box((.2, .34, .15), Q(TR + o + side * .15, PT + .14, BED + .13), 'hazard', .02, Q.rot())
 s.box((1.35, .09, .07), Q(TR + .04, PT + .3, BED + .06), 'coral', .01, Q.rot()); s.box((.9, .06, .06), Q(TR + .95, PT + .45, BED + .1), 'steeldark', .01, Q.rot()); s.at('Tongues', Q(TR, PT, BED))
-# The frame with the three levers. Whoever works them looks across the track.
-s = Shape(); s.box((.62, 2.7, .16), Q(DK, 0, FL + .06), 'metal', .03, Q.rot()); s.box((.42, 2.5, .5), Q(DK, 0, FL + .36), 'beam', .05, Q.rot()); s.box((.5, 2.6, .1), Q(DK, 0, FL + .62), 'steeldark', .03, Q.rot()); s.box((.1, 2.3, .34), Q(DK + .22, 0, FL + .36), 'sign', .02, Q.rot())
-for v, c, w in ((-.8, 'coral', 'STOP'), (0, 'teal', 'POINTS'), (.8, 'mustard', 'SPEED')):
+# The frame with the lever that stops the train. Whoever works it looks across the track. The other two are in the cab.
+s = Shape(); s.box((.62, 1.2, .16), Q(DK, 0, FL + .06), 'metal', .03, Q.rot()); s.box((.42, 1.0, .5), Q(DK, 0, FL + .36), 'beam', .05, Q.rot()); s.box((.5, 1.1, .1), Q(DK, 0, FL + .62), 'steeldark', .03, Q.rot()); s.box((.1, .9, .34), Q(DK + .22, 0, FL + .36), 'sign', .02, Q.rot())
+for v, c, w in ((0, 'coral', 'STOP'),):
     s.text(w, .2, Q(DK + .28, v, FL + .36), 'lamp', (90, 0, U + 90), .015, 'C:/Windows/Fonts/ariblk.ttf')
     for d in (-.13, .13): s.prism([(-.3, 0), (.3, 0), (.24, .14), (0, .2), (-.24, .14)], .035, Q(DK, v + d, FL + .66), 'brass', .01, Q.rot())
-for v in (-1.28, 1.28): s.cyl(.05, 1.0, Q(DK, v, FL + 1.1), 'metal', seg=8, bevel=0); s.ball(.1, Q(DK, v, FL + 1.62), 'lamp', seg=8)
+for v in (-.5, .5): s.cyl(.05, 1.0, Q(DK, v, FL + 1.1), 'metal', seg=8, bevel=0); s.ball(.1, Q(DK, v, FL + 1.62), 'lamp', seg=8)
 mk_(s, 'Desk')
-for n, v, c in (('halt', -.8, 'coral'), ('points', 0, 'teal'), ('pace', .8, 'mustard')):
+for n, v, c in (('halt', 0, 'coral'),):
     s = Shape(); s.box((.09, .1, 1.05), Q(DK, v, FL + 1.12), 'steel', .02, Q.rot()); s.box((.13, .14, .42), Q(DK, v, FL + 1.52), c, .04, Q.rot()); s.ball(.12, Q(DK, v, FL + 1.78), c, seg=12); s.box((.04, .05, .5), Q(DK + .1, v, FL + 1.35), 'brass', .01, Q.rot()); s.at('Lever_' + n, Q(DK, v, FL + .62))
 # The arm that tells the train: up for stop
 s = Shape(); x_ = SU0 + .28; s.box((.16, .16, 1.75), Q(x_, 3.9, CEIL - .9), 'beam', .03, Q.rot()); s.box((.3, .3, .1), Q(x_, 3.9, CEIL - .06), 'metal', .02, Q.rot()); s.box((.24, .22, .62), Q(x_ + .16, 3.86, CEIL - 1.5), 'black', .04, Q.rot()); mk_(s, 'Mast')
@@ -239,6 +241,8 @@ def wagon(front):
         s.ball(.32, (0, L / 2 + .03, 1.12), 'lamp', (1, .5, 1), seg=14); s.ring(.34, .07, (0, L / 2 + .03, 1.12), 'hazard', (90, 0, 0), 16, 6); s.box((1.4, .06, .34), (0, L / 2 + .01, 1.6), 'black', .02); s.text('11:40', .32, (0, L / 2 + .06, 1.6), 'lamp', (90, 0, 180), .02, 'C:/Windows/Fonts/ariblk.ttf'); [s.prism([(-.16, 0), (.16, 0), (.1, .7), (-.1, .7)], .5, (-1.0 + k * .4, L / 2 + .2, .12), 'hazard', .02, (-24, 0, 0)) for k in range(6)]
         s.box((.46, .62, .86), (-.72, 4.02, FZ + .43), 'booth', .05); s.box((.52, .7, .08), (-.72, 4.02, FZ + .88), 'brass', .02)   # the stand with the dead man's handle on it
         for d in (-.12, .12): s.prism([(-.32, 0), (.32, 0), (.27, .12), (0, .19), (-.27, .12)], .035, (-.72 + d, 4.02, FZ + .92), 'steel', .01, (0, 0, 90))
+        s.box((.3, 1.4, .78), (-1.14, 2.25, FZ + .39), 'booth', .04); s.box((.36, 1.48, .08), (-1.14, 2.25, FZ + .8), 'brass', .02)   # and along the side the two levers for which way round and how fast
+        for y, w in ((2.65, 'ROUTE'), (1.85, 'SPEED')): s.box((.03, .6, .2), (-.985, y, FZ + .6), 'sign', .01); s.text(w, .15, (-.965, y, FZ + .6), 'lamp', (90, 0, 90), .012, 'C:/Windows/Fonts/ariblk.ttf'); [s.prism([(-.24, 0), (.24, 0), (.2, .1), (0, .15), (-.2, .1)], .03, (-1.14 + d, y, FZ + .83), 'steel', .01, (0, 0, 90)) for d in (-.1, .1)]
         s.box((.7, .1, .7), (.35, 4.42, FZ + 1.16), 'booth', .05, (-24, 0, 0)); s.cyl(.3, .06, (.35, 4.35, FZ + 1.2), 'cream', rot=(66, 0, 0), seg=18, bevel=0); s.ring(.31, .035, (.35, 4.33, FZ + 1.21), 'brass', (66, 0, 0), 18, 6)   # how fast
         s.cyl(.045, 1.7, (1.1, 4.4, FZ + 1.4), 'metal', seg=8, bevel=0); s.box((.7, .07, .07), (.8, 4.4, FZ + 2.2), 'metal', .01); s.cyl(.12, .3, (1.1, 4.4, FZ + 2.4), 'brass', r2=.2, seg=10, bevel=0)
     root = s.at(name)
@@ -246,6 +250,7 @@ def wagon(front):
     for x in (-.35, .35): chain('Cord', '%s%d' % ('ec' if front else 'wc', x > 0), [(x, -L / 2 - .1 - k * .05, .46 - k * .14) for k in range(4)], root, 'steeldark', .05, .05)   # the chains between the cars
     if not front: h = Shape(); h.cyl(.02, .34, (.95, -L / 2 - .16, 2.75), 'black', seg=5, bevel=0); h.box((.2, .2, .26), (.95, -L / 2 - .16, 2.48), 'coral', .03); h.ball(.09, (.95, -L / 2 - .26, 2.48), 'eyebad', seg=8); h.at('SpLamp_%s_0' % ('el' if front else 'wl'), (.95, -L / 2 - .16, 2.92), root)
     if front:
+        for n, y, k in (('points', 2.65, 'teal'), ('pace', 1.85, 'mustard')): h = Shape(); h.box((.08, .09, .56), (-1.14, y, FZ + 1.1), 'steel', .02); h.box((.13, .13, .3), (-1.14, y, FZ + 1.36), k, .04); h.ball(.12, (-1.14, y, FZ + 1.56), k, seg=12); h.at('Lever_' + n, (-1.14, y, FZ + .84), root)
         h = Shape(); h.box((.08, .09, .62), (-.72, 4.02, FZ + 1.3), 'steel', .02); h.ball(.15, (-.72, 4.02, FZ + 1.68), 'red', seg=12); h.box((.14, .05, .05), (-.72, 4.02, FZ + 1.46), 'brass', .01); h.at('Handle', (-.72, 4.02, FZ + .98), root)
         h = Shape(); h.box((.035, .03, .25), (.35, 4.29, FZ + 1.32), 'red', .005, (-24, 0, 0)); h.ball(.05, (.35, 4.3, FZ + 1.21), 'black', seg=8); h.at('Needle', (.35, 4.3, FZ + 1.21), root)
         h = Shape(); [h.box((.05, .06, .74), (W / 2 + .06, 1.98 + k * .28, FZ + .42), 'steel', .01) for k in range(7)]; [h.box((.06, 1.76, .08), (W / 2 + .06, 2.81, FZ + z), 'hazard', .01) for z in (.1, .78)]; h.at('Gate', (W / 2 + .06, 2.81, FZ + .4), root)

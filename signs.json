@@ -66,19 +66,6 @@
 },
 {
 "at": [
-1.998,
--5.84,
-0.087
-],
-"near": 3,
-"text": "STOP     POINTS     SPEED|One lever each",
-"front": [
-1.0,
-0.04
-]
-},
-{
-"at": [
 0.0,
 1.6,
 -4.71
@@ -127,19 +114,6 @@
 "front": [
 0.0,
 1.0
-]
-},
-{
-"at": [
--16.316,
-2.14,
-19.074
-],
-"near": 12,
-"text": "YARD POWER|Do not lick",
-"front": [
-0.66,
--0.75
 ]
 },
 {
@@ -235,19 +209,6 @@
 },
 {
 "at": [
-2.3,
--0.35,
--84.78
-],
-"near": 9,
-"text": "LONG WAY ROUND",
-"front": [
-0.04,
--1.0
-]
-},
-{
-"at": [
 0.474,
 17.49,
 -1.691
@@ -293,19 +254,6 @@
 ],
 "near": 6,
 "text": "SATURDAY",
-"front": [
-1.0,
-0.04
-]
-},
-{
-"at": [
-58.892,
-8.94,
-98.663
-],
-"near": 9,
-"text": "FRIDAY|Closed for the weekend",
 "front": [
 1.0,
 0.04
@@ -374,19 +322,6 @@
 "front": [
 -1.0,
 -0.04
-]
-},
-{
-"at": [
-15.001,
-2.75,
-80.702
-],
-"near": 9,
-"text": "HOLD",
-"front": [
-0.99,
-0.11
 ]
 },
 {
@@ -592,32 +527,6 @@
 ],
 "near": 4.5,
 "text": "SOMEBODY IS SIX",
-"front": [
-1.0,
-0.04
-]
-},
-{
-"at": [
--72.068,
-0.86,
-61.415
-],
-"near": 9,
-"text": "DEACON POSSUM'S|PIZZA JUBILEE",
-"front": [
-1.0,
-0.04
-]
-},
-{
-"at": [
--62.734,
-3.848,
-56.718
-],
-"near": 9,
-"text": "JUBILEE|Every day is somebody's birthday",
 "front": [
 1.0,
 0.04

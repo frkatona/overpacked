@@ -5,3 +5,4 @@ Release/
 *.blend1
 addons/epic-online-services-godot/bin/
 *.mp4
+__pycache__/

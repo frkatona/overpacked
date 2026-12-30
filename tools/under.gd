@@ -20,7 +20,7 @@ func photo(n: String) -> void: if Net.args.has("dir"): Studio.it.hurry(); await 
 func _train_gone() -> void: while Arena.train_at(Net.now()) < 45.: await get_tree().physics_frame
 func _ready() -> void:
 	while get_tree().current_scene == null or not "phase" in get_tree().current_scene or get_tree().current_scene.phase == 0: await get_tree().process_frame
-	g = get_tree().current_scene; get_tree().create_timer(75. if str(Net.args[key]) != "tour" else 300., true, false, true).timeout.connect(func(): print("UNDER FAIL  took too long"); get_tree().quit(1)); await secs(.4)
+	g = get_tree().current_scene; get_tree().create_timer(75. if str(Net.args[key]) != "tour" and key != "cast" else 300., true, false, true).timeout.connect(func(): print("UNDER FAIL  took too long"); get_tree().quit(1)); await secs(.4)
 	while g.seats.size() < int(Net.args.get("crowd", 1)): await get_tree().process_frame   # until everybody is here
 	await secs(.3); g.ready_up(true); while g.phase != g.FIGHT: await get_tree().process_frame
 	await secs(.6); h = g.me(); g._queue = [{at = 1e9, kind = "snapcase"}]; g._tag_at = 1e12; g.hud._banner_age = 9.; g.hud._clue_age = 99.; clear(); g.monsters.clear()

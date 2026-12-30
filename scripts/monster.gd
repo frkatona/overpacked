@@ -125,7 +125,7 @@ func _hold() -> void:
 	if kind in LIONS:
 		if _legs.has("Lamp"): _smear.follow(_legs.Lamp, 3, .3); _shine = OmniLight3D.new(); _shine.light_color = Color(0, 1, 0); _shine.light_energy = 0.; _shine.omni_range = 7.5; _shine.omni_attenuation = .9; _shine.top_level = true; add_child(_shine)
 		return
-	var n: Node3D = _body.find_child({wardrobe = "ArmR", fitting = "Gear%d" % wears, coat = "Shear"}[kind]); if n and _smear: _smear.follow(n, -1 if kind == "wardrobe" else 2, .35)
+	var n: Node3D = _body.find_child({wardrobe = "ArmR", fitting = "Gear%d" % wears, coat = "Shear"}[kind], true, false); if n and _smear: _smear.follow(n, -1 if kind == "wardrobe" else 2, .35)
 func _exit_tree() -> void: Studio.it.leave(self)
 
 func chest() -> Vector3: return position + Vector3.UP * k.h * .55
@@ -537,7 +537,7 @@ func _wait_about(t: float, fat: Vector3) -> Dictionary:
 ## Puts one of the three coats on, on every copy.
 func dress(n: int) -> void:
 	wears = n
-	for i in 3: for p in ["Coat%d" % i, "Gear%d" % i]: var q: Node3D = _body.find_child(p); if q: q.visible = i == n
+	for i in 3: for p in ["Coat%d" % i, "Gear%d" % i]: var q: Node3D = _body.find_child(p, true, false); if q: q.visible = i == n
 	_hold(); Studio.it.hurry()
 func _draw_strike() -> void:
 	if not attack in [CUT, BACK, SPIN, SWEEP, LUNGE, POUNCE]: return
@@ -579,7 +579,7 @@ func _pose_lion(dt: float, wind: float, run: float) -> void:
 	_body.position.y = lerpf(_body.position.y, high + lift - crouch * k.h * .13 + absf(sin(_gait)) * .1 * k.h * w + sin(t * 1.9) * .012 * k.h, 1. - exp(-dt * 16.)); _body.rotation.x = lerp_angle(_body.rotation.x, lean + sin(_gait * 2.) * .075 * w, e); _body.rotation.z = lerpf(_body.rotation.z, roll, e); _body.rotation.y = turn if state == STRIKE and attack == SPIN else lerp_angle(_body.rotation.y, turn, e)
 	_legs.Neck.rotation = _legs.Neck.rotation.lerp(neck, e); _legs.Head.rotation = _legs.Head.rotation.lerp(head - Vector3(lean * .5, 0, 0), e); _legs.Jaw.rotation.x = lerpf(_legs.Jaw.rotation.x, -jaw * .55, e)
 	for q in [["FL", 0., 1], ["FR", PI, 1], ["BL", PI * 1.1, 0], ["BR", .1, 0]]:
-		var s := sin(_gait + q[1]); var c := cos(_gait + q[1]); var drag := .35 if weak and q[0] == "FR" else 1.; var a: float = s * .8 * w * drag + (front if q[2] else hind) + crouch * (.45 if q[2] else -.3); var b: float = -maxf(0., c) * 1.0 * w * drag - crouch * (.95 if q[2] else -.75) - (maxf(0., front) * .8 if q[2] else 0.)
+		var s := sin(_gait + q[1]); var c := cos(_gait + q[1]); var drag := .35 if weak and q[0] == "FR" else 1.; var a: float = s * .8 * w * drag + (front if q[2] else hind) + crouch * (.45 if q[2] else -.3); var b: float = (maxf(0., c) * w * drag + crouch * (.95 if q[2] else .75)) * (-1. if q[2] else 1.) - (maxf(0., front) * .8 if q[2] else 0.)   # the front ones fold back under it and the hind ones forward, whatever it is doing
 		var up: Node3D = _legs["Leg" + q[0]]; var low: Node3D = _legs["Shin" + q[0]]; up.rotation.x = lerpf(up.rotation.x, a - lean, e); low.rotation.x = lerpf(low.rotation.x, b, e)
 	if _shine: _shine.global_position = Transform3D(Basis(Vector3.UP, yaw), position) * ((_figure.global_transform.affine_inverse() * (_legs.Lamp as Node3D).global_transform).origin * 1. + (_figure.global_basis.inverse() * (_legs.Lamp as Node3D).global_basis).orthonormalized() * Vector3(3.9, 0, 0)); _shine.light_energy = 2.6 * clampf(clock - 1.2 if state == EMERGE else 1., 0., 1.) * (1. if not weak or fmod(t * 7., 2.) < 1.5 else .3)
 	var foot := signf(sin(_gait)); if great and run > 1. and foot != _stamp: _stamp = foot; Fx.skirt(game, position + forward() * .8, 5, 2.4, .32); Sfx.play("land", position, .5, .5); if game.me() and game.me().position.distance_to(position) < 8.: game.shake(.05)

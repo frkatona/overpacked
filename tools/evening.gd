@@ -34,7 +34,7 @@ func _walk() -> void:
 	_go(Evening.place(Evening.BELL, -.9, 0., .05)); await secs(.3); await photo("6_bell"); await key(KEY_F); check("the bell brings the round", await until(func(): return g.phase == g.FIGHT, 2.) and not e.on); await secs(1.); check("the gates are down, the signs off, and nobody to practise on", e._gate == 0. and e._parts.GateF.visible and not e._parts.NeonItemsOn.visible and not e._parts.OpenGOn.visible and e._parts.OpenGOff.visible and not e.stamps.visible and not e.loomis.visible and not is_instance_valid(e.dummy) and not e._screen.visible); check("and the colours of the fight", Look.scheme != "N" and Sfx._now == "tune_fight", [Look.scheme, Sfx._now]); check("with what was filled in", h.has("wide"))
 	h._safe = 1e9; g._queue.clear(); for m in g.monsters.values(): m.take(1e9, 1)
 	var pts: int = g.pack.points; await until(func(): return g.phase == g.PAY, 5.); check("a round won is a point", g.pack.points == pts + 1); await until(func(): return g.phase == g.PACK, 8.); await secs(.3); check("and then it's evening again", e.on and g.round_number == 2 and h.position.distance_to(Evening.foot(0)) < 1. and e._things.size() == 3)
-func _beside(d := 1.9) -> void: h.fresh(Evening.place(Evening.RING, -d, 0., .05)); var a := Evening.inward(225.) + PI; h.look = a; h.yaw = a; g.yaw = a; h._safe = 0.; h.move = Vector2.ZERO; h.block_down = false
+func _beside(d := 1.9) -> void: h.fresh(Evening.place(Evening.RING, -d, 0., .05)); var a := Evening.inward(Evening.RING[0]) + PI; h.look = a; h.yaw = a; g.yaw = a; h._safe = 0.; h.move = Vector2.ZERO; h.block_down = false
 ## The machine one practises on: what the screens say, what it does, and what comes of being beaten.
 func _dummy() -> void:
 	var e: Evening = g.arena.evening; await secs(1.6); h._safe = 1e9; _beside(12.); await secs(.3); check("nothing to it from afar", not g.sparring()); _beside(); h._safe = 1e9; await secs(.3); check("and E is for the shield there", g.arena.signs.at(h) < 0); check("near it one can fight", g.sparring() and is_instance_valid(e.dummy) and g.monsters[Dummy.ID] == e.dummy); var me_ := Net.id()
@@ -60,15 +60,20 @@ func _signs() -> void:
 	var s: Signs = g.arena.signs; await secs(1.6); var S: Vector2 = g.hud.view.size; h._safe = 1e9; h.set_physics_process(false); var space: PhysicsDirectSpaceState3D = h.get_world_3d().direct_space_state; var blind := []; var wide := []
 	for i in Signs.ALL.size():
 		var q: Dictionary = Signs.ALL[i]; var ok := false
-		for r in [.35, .6, .85]:
+		for r in [.3, .5, .7, .9]:
 			for a in 16:
-				var p: Vector3 = q.p + Vector3(cos(a * TAU / 16.), 0, sin(a * TAU / 16.)) * r * q.near; var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * .6, p + Vector3.DOWN * 9., 1); var hit := space.intersect_ray(ray); if hit.is_empty() or hit.normal.y < .7: continue
-				h.position = hit.position; g.yaw = atan2(h.position.x - q.p.x, h.position.z - q.p.z); if s.at(h) == i or s.at(h) >= 0 and Signs.ALL[s.at(h)].text == q.text: ok = true; break
+				var p: Vector3 = q.p + Vector3(cos(a * TAU / 16.), 0, sin(a * TAU / 16.)) * r * Signs.reach(q); var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * .6, p + Vector3.DOWN * 9., 1); var hit := space.intersect_ray(ray); if hit.is_empty() or hit.normal.y < .7: continue
+				h.position = hit.position; g.yaw = atan2(h.position.x - q.p.x, h.position.z - q.p.z); var b := Basis(Vector3.UP, g.yaw) * Basis(Vector3.RIGHT, -.05); g.camera.global_transform = Transform3D(b, h.position + Vector3.UP * 1.45 + b * Vector3(.55, .35, 3.)); if s.at(h) == i or s.at(h) >= 0 and Signs.ALL[s.at(h)].text == q.text: ok = true; break
 			if ok: break
 		if not ok: blind.append([q.text, q.p, q.front])
 		var tall := 52.
 		for l in s.says(i): tall += 15.; if Px.wide(l) > S.x - 40.: wide.append(l)
 		if tall > S.y - 40.: wide.append(q.text)
+	# Before the shops and beside them there's nothing to read, whichever way one looks: what's overhead, underneath or behind a wall is somebody else's
+	var heard := []
+	for w in [Evening.place(Evening.SKILLS, -3.4), Evening.place(Evening.ITEMS, -3.), Evening.place(Evening.SKILLS, -5.5, 1.), Evening.foot(0), Evening.foot(1)]:
+		for a in 24: h.position = w; g.yaw = a * TAU / 24.; var b := Basis(Vector3.UP, g.yaw); g.camera.global_transform = Transform3D(b, w + Vector3.UP * 1.45 + b * Vector3(.55, .35, 5.6)); var i := s.at(h); if i >= 0 and not Signs.ALL[i].text in heard: heard.append(Signs.ALL[i].text)
+	check("nothing to read at the shops", heard.is_empty(), heard)
 	h.set_physics_process(true); check("each of %d signs can be read from somewhere near" % Signs.ALL.size(), blind.is_empty(), blind); check("and all of it fits", wide.is_empty(), wide)
 	var find := func(t: String) -> int:
 		for i in Signs.ALL.size(): if Signs.ALL[i].text.begins_with(t): return i
@@ -77,7 +82,7 @@ func _signs() -> void:
 	for t in ["THE HENARMONIUM", "THE ROLL", "HOUSE RULES", "THE 11:40", "STAFF ONLY", "PILGRIM"]:
 		var i: int = find.call(t); var q: Dictionary = Signs.ALL[i]; var got := false
 		for a in 16:
-			var p: Vector3 = q.p + Vector3(cos(a * TAU / 16.), 0, sin(a * TAU / 16.)) * .55 * q.near; var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * .6, p + Vector3.DOWN * 6.4, 1)); var clear_ := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, q.p.lerp(p, .15), 5)); if hit.is_empty() or hit.normal.y < .7 or not clear_.is_empty(): continue
+			var p: Vector3 = q.p + Vector3(cos(a * TAU / 16.), 0, sin(a * TAU / 16.)) * .6 * Signs.reach(q); var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * .6, p + Vector3.DOWN * 6.4, 1)); var clear_ := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, q.p.lerp(p, .15), 5)); if hit.is_empty() or hit.normal.y < .7 or not clear_.is_empty(): continue
 			h.whisk(hit.position + Vector3.UP * .05, atan2(p.x - q.p.x, p.z - q.p.z)); g.pitch = -.05; await secs(.2); if s.at(h) == i: got = true; break
 		check("%s: there's something to read" % t, got, h.position); await photo("s%d_a" % n); await key(KEY_E); await secs(.4); check("%s: E shows it" % t, s.open == i, s.open); await photo("s%d_b" % n); await key(KEY_E); await secs(.1); check("%s: and puts it away" % t, s.open < 0); n += 1
 	await key(KEY_E); await secs(.1); check("open again", s.open >= 0); h.whisk(Evening.foot(0), 0.); await secs(.3); check("walking off closes it", s.open < 0)
@@ -246,9 +251,9 @@ func _lost() -> void:
 func _look() -> void:
 	var e: Evening = g.arena.evening; await secs(1.6); await photo("l_foot"); e.set_process(true)
 	for q in [["items", Evening.ITEMS, -5.4, 0., -.08], ["skills", Evening.SKILLS, -5.4, 0., -.08], ["items2", Evening.ITEMS, -3.2, .6, -.05], ["skills2", Evening.SKILLS, -3.4, .6, -.05], ["dummy", Evening.RING, -5.6, 0., -.06], ["dummy2", Evening.RING, -2.2, .4, -.1], ["bell", Evening.BELL, -4.4, 0., -.08]]: h.whisk(Evening.place(q[1], q[2], q[3], .05), Evening.inward(q[1][0]) + PI); g.pitch = q[4]; h._safe = 1e9; await secs(.9); await photo("l_" + q[0])
-	h.whisk(Evening.place(Evening.RING, -1.9, 0., .05), Evening.inward(225.) + PI); h.look = g.yaw; h.yaw = g.yaw; for i in 4: h.attack_now = true; await secs(.5)
+	h.whisk(Evening.place(Evening.RING, -1.9, 0., .05), Evening.inward(Evening.RING[0]) + PI); h.look = g.yaw; h.yaw = g.yaw; for i in 4: h.attack_now = true; await secs(.5)
 	await photo("l_hit"); await secs(1.); h.block_down = true; await secs(.2); await photo("l_block"); h.block_down = false
-	h.whisk(Evening.place([225., 9.], 0., 0., .05), Evening.inward(225.) + PI); await secs(.5); var t := Time.get_ticks_usec(); for i in 240: await get_tree().process_frame
+	h.whisk(Evening.place([225., 9.], 0., 0., .05), Evening.inward(Evening.RING[0]) + PI); await secs(.5); var t := Time.get_ticks_usec(); for i in 240: await get_tree().process_frame
 	var a := (Time.get_ticks_usec() - t) / 240000.; g.ready_up(true); await secs(1.4); h._safe = 1e9; h.position = Evening.foot(0); h.look = Evening.towards(); g.yaw = h.look; g.pitch = -.08; g.hud._banner_age = 99.; await secs(.2); await photo("l_shut"); t = Time.get_ticks_usec(); for i in 240: await get_tree().process_frame
 	print("UNDER a picture takes %.2f ms of an evening, and %.2f in a fight" % [a, (Time.get_ticks_usec() - t) / 240000.])
 	g.arena.evening.set_process(false); g.hud.visible = false; h.visible = false; g.set_process(false)
@@ -258,3 +263,31 @@ func _survey() -> void:
 	g.arena.evening._open(false); g.arena.evening.set_process(false); g.hud.visible = false; h.visible = false; g.set_process(false)
 	for q in Arena.data.plats: var p := Vector3(q.x, 0, q.z); var n := -p.normalized(); g.camera.global_position = p + n * 7.5 + Vector3.UP * 2.4; g.camera.look_at(p + Vector3.UP * 1.6); await secs(.3); await photo("b_" + q.name)
 	for q in [["w1", Vector2(-30, 40), 2., Vector2(-34, 47), 1.], ["w2", Vector2(-26, 20), 3., Vector2(-34.6, 34), 0.], ["w3", Vector2(2, 14), 3., Vector2(-34, 40), -1.], ["w4", Vector2(14, 34), 0., Vector2(25, 47), 1.], ["w5", Vector2(-60, 25), 6., Vector2(-10, 30), 0.], ["w6", Vector2(0, 60), 22., Vector2(-14, 10), 0.]]: g.camera.global_position = Arena.under_world(q[1], q[2]); g.camera.look_at(Arena.under_world(q[3], q[4])); await secs(.3); await photo(q[0])
+## Every way of ending a string, on the dummy: whether the camera sees both of them while it lasts.
+func _film() -> void:
+	var e: Evening = g.arena.evening; await secs(1.6); h._safe = 1e9; var space: PhysicsDirectSpaceState3D = h.get_world_3d().direct_space_state; var hid := []
+	for side in [0., 1.2, -1.2]:
+		for kind in Finish.ALL:
+			_beside(1.9 if side == 0. else 1.6); h._safe = 1e9; if side != 0.: h.whisk(e.dummy.position + Vector3(sin(Evening.inward(Evening.RING[0]) + side), 0, cos(Evening.inward(Evening.RING[0]) + side)) * -1.9 + Vector3.UP * .05, 0.); var a := atan2(h.position.x - e.dummy.position.x, h.position.z - e.dummy.position.z); h.look = a; h.yaw = a; g.yaw = a
+			e.dummy.state = Monster.CHASE; g.pitch = -.1; await secs(.25); h._finish(kind); var seen := 0; var all_ := 0; var near_ := 99.; var shot := false
+			while h.fin and g._film and g._film.t < g._film.long - .25:
+				await get_tree().physics_frame
+				if g._film and g._film.t > .2:
+					all_ += 1; var eye: Vector3 = g.camera.global_position; var ok := true
+					for p in [h.position + Vector3.UP * 1.1, e.dummy.position + Vector3.UP * 1.2]: ok = ok and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, p, 1)).is_empty() and g.camera.is_position_in_frustum(p)
+					near_ = minf(near_, eye.distance_to(h.position + Vector3.UP)); if ok: seen += 1
+					if not shot and g._film.t > h.fin.long * .45: shot = true; await photo("f_%s_%d" % [kind, int(side * 10)])
+			if seen < all_ * .8 or near_ < 2.2: hid.append("%s %.1f: %d of %d, %.1f m" % [kind, side, seen, all_, near_])
+			h._fin_wait = 0.; h.fin = null if h.fin and h.fin.over else h.fin; if h.fin: h.fin.end(); h.fin = null
+			g._film = {}
+	check("the camera sees both all the while", hid.is_empty(), hid)
+## The top of the escalator, from all round.
+func _top() -> void:
+	await secs(1.6); g.arena.evening.set_process(false); g.hud.visible = false; h.visible = false; g.set_process(false); var u: Dictionary = Arena.u
+	for q in [["t_side", Vector2(u.e1 + 2.5, 4.), 1.5, Vector2(u.e1 - 1., 0.), .2], ["t_front", Vector2(u.e1 + 4., .4), 1.6, Vector2(u.e1 - 2., 0.), -.3], ["t_low", Vector2(u.e1 + 1.6, .9), .35, Vector2(u.e1 - 1., .5), .1], ["t_up", Vector2(u.e1 - 5., .8), -1.4, Vector2(u.e1, .8), .2], ["t_over", Vector2(u.e1 - .5, 3.6), 4.2, Vector2(u.e1 - .5, 0.), 0.], ["t_foot", Vector2(u.e0 - 3.5, .9), u.floor + 1.6, Vector2(u.e0 + 1., .5), u.floor + .3]]: g.camera.global_position = Arena.under_world(q[1], q[2]); g.camera.look_at(Arena.under_world(q[3], q[4])); await secs(.3); await photo(q[0])
+## The same places with more and with fewer dots, and with those dots only far off: on the screen, and staying on things.
+func _dither() -> void:
+	await secs(1.6); g.arena.evening._said = {items = 1, skills = 1}; h._safe = 1e9; var spots := {"yard": [Evening.place(Evening.SKILLS, -7.5, 2.), Evening.inward(245.) + PI], "sign": [Vector3(-77.6, -4.85, 78.6), 0.]}
+	for s in spots:
+		h.whisk(spots[s][0], spots[s][1]); g.pitch = -.08; await secs(.7); if s == "yard": g.call_up("snapcase", h.position + h.forward() * 2.4 + Vector3(1.2, 0, 0)); var m: Monster = g.monsters[g._next_id - 1]; m.position = h.position + h.forward() * 2.6 + h.forward().cross(Vector3.UP) * 1.4; m.go(Monster.STUN); m.stun_for = 1e9
+		for q in [["a", .7, 0., false], ["b", 1., 0., false], ["c", 1., .6, false], ["d", 1., 1., false], ["e", 1., 0., true], ["f", 1., .6, true], ["g", .4, .6, true], ["h", .7, .6, false]]: g.dots = q[3]; Look.stick(q[3]); Look.dither(q[1], q[2]); await secs(.15); await photo("%s_%s" % [s, q[0]])

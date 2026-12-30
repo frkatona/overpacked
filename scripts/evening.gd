@@ -9,7 +9,7 @@ extends Node3D
 
 const ITEMS := [290., 13.4, 1.7]            # the stacked cars, the shelter and what stands between them and the crates: the angle, how far out, and half its depth. As in tools/make_evening.py
 const SKILLS := [245., 13.8, 2.1]
-const RING := [225., 13.6]                 # where the dummy stands
+const RING := [222., 11.3]                 # where the dummy stands: in front of the gap, or there'd be no room for a camera
 const BELL := [270., 13.2]
 const NEAR := 2.4
 const GOLD := 4
@@ -82,7 +82,7 @@ func setup(arena: Node3D) -> void:
 	for k in chains: _springs.append(Spring.of(_model, chains[k]))
 	_walls = StaticBody3D.new(); _walls.collision_layer = 4; _walls.collision_mask = 0; add_child(_walls); var always := StaticBody3D.new(); always.collision_layer = 4; always.collision_mask = 0; add_child(always)   # the counters stick out whatever the hour
 	for q in [[SKILLS, -2.05, 0., .7, 3.7, 1., always], [ITEMS, -1.65, 0., .7, 3.9, 1.2, always], [BELL, 0., 0., .3, .3, 2.2, _walls], [[270., 16.2], .6, 0., .5, .5, .6, _walls], [[225., 16.7], .1, 0., .9, 6., 4.4, _walls], [RING, 0., 0., .8, .8, 1.9, _walls]]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(q[3], q[5], q[4]); c.shape = b; c.position = place(q[0], q[1], q[2], q[5] / 2.); c.rotation.y = deg_to_rad(q[0][0]); q[6].add_child(c)
-	for q in [[SKILLS, -.6, .4, 2.3, 2.6, 4.6], [ITEMS, -.3, .4, 2.2, 2.6, 4.4], [SKILLS, -3.2, 0., 2.9, 1.5, 4.4], [ITEMS, -2.8, 0., 2.9, 1.5, 4.4], [[225., 14.9], 0., 0., 3.4, 2.4, 6.], [[270., 15.6], 0., 0., 2.2, 1.5, 4.6]]: var o := OmniLight3D.new(); o.position = place(q[0], q[1], q[2], q[3]); o.light_color = Color(0, 1, 0); o.light_energy = q[4]; o.omni_range = q[5]; o.omni_attenuation = 1.1; add_child(o); _lights.append([o, q[4]])
+	for q in [[SKILLS, -.6, .4, 2.3, 2.6, 4.6], [ITEMS, -.3, .4, 2.2, 2.6, 4.4], [SKILLS, -3.2, 0., 2.9, 1.5, 4.4], [ITEMS, -2.8, 0., 2.9, 1.5, 4.4], [[224., 13.4], 0., 0., 3.4, 2.6, 6.6], [[270., 15.6], 0., 0., 2.2, 1.5, 4.6]]: var o := OmniLight3D.new(); o.position = place(q[0], q[1], q[2], q[3]); o.light_color = Color(0, 1, 0); o.light_energy = q[4]; o.omni_range = q[5]; o.omni_attenuation = 1.1; add_child(o); _lights.append([o, q[4]])
 	stamps = Folk.make("Stamps", place(ITEMS, -.55, .15, .48), 1.); add_child(stamps); stamps.yaw = inward(ITEMS[0]); loomis = Folk.make("Loomis", place(SKILLS, -.95, .1, .1), 1.); add_child(loomis); loomis.yaw = inward(SKILLS[0])
 	_glass = SubViewport.new(); _glass.size = Vector2i(260, 104); _glass.render_target_update_mode = SubViewport.UPDATE_DISABLED; _glass.disable_3d = true; _glass.msaa_2d = Viewport.MSAA_DISABLED; add_child(_glass); score = Score.new(); score.game = game; _glass.add_child(score)
 	_screen = MeshInstance3D.new(); var quad := QuadMesh.new(); quad.size = Vector2(5.3, 2.14); _screen.mesh = quad; var glass := ShaderMaterial.new(); glass.shader = load("res://shaders/tv.gdshader"); glass.set_shader_parameter("view", _glass.get_texture()); glass.render_priority = -9; _screen.material_override = glass; _screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_screen); _screen.position = place([225., 16.7], -.16, 0., 2.05); _screen.rotation.y = inward(225.) + PI

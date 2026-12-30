@@ -8,6 +8,8 @@ func facing(d: Vector3) -> float: return atan2(-d.x, -d.z)
 func across() -> float: return facing(Arena.under_world(Vector2(-1, 0), 0.))
 func along() -> float: return facing(Arena.train_way())
 func lever(i: int) -> void: put(at(Vector2(Arena.data.desk.u + .75, Arena.data.desk.levers[i].w), Arena.u.floor + .05), across()); await secs(.2)
+## In the cab, before the levers along its side.
+func cab(z: float) -> void: h.velocity = Vector3.ZERO; h.move = Vector2.ZERO; h.aboard = true; h.position = Train.world(Vector3(-.55, Train.FLOOR + .02, z), Train.felt); h._local = Train.local(h.position, Train.felt); await get_tree().physics_frame; await get_tree().physics_frame; g.yaw = facing(-Train.rightward(h.position, Net.now())); await get_tree().process_frame
 func press() -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_F; e.pressed = true; Input.parse_input_event(e); await get_tree().physics_frame; await get_tree().physics_frame
 ## A train about to come in, at a place and a speed, so that nobody has to wait for the timetable.
 func train(x: float, v := 25.) -> void: Train.before = {}; Train.piece = {gone = false, t = Net.now(), x = x, v = v, to = v, a = 0., why = "sent"}; await get_tree().physics_frame
@@ -16,7 +18,8 @@ func _levers() -> void:
 	tr = Train.it; tr.reset(); var T: Dictionary = Arena.data.train
 	var first := ceilf(Net.now() / 29.) * 29.; var t := 0.
 	await until(func(): return now().x != INF and now().x > 0., 40.); check("left alone, it keeps to the timetable", absf(now().x - Train.START - fposmod(Net.now() * 25., Train.LOOP + Line.LONG)) < 1.5, now().x); check("at the speed it always had", absf(now().y - 25.) < .01, now().y)
-	await lever(0); check("in front of the red one, that's the one", tr.near(h).get("id", "") == "halt", tr.near(h)); await lever(1); check("in front of the blue one, that one", tr.near(h).get("id", "") == "points"); await lever(2); check("and the yellow", tr.near(h).get("id", "") == "pace"); put(at(Vector2(5., 0.), Arena.u.floor + .05), across()); await secs(.1); check("not from the middle of the platform", tr.near(h).is_empty())
+	await lever(0); check("in front of the red one, that's the one", tr.near(h).get("id", "") == "halt", tr.near(h)); var ids := []; for i in 40: put(at(Vector2(Arena.data.desk.u + .75 + i % 3, -5. + i * .25), Arena.u.floor + .05), across()); var c_ := tr.near(h); if c_ and not c_.id in ids: ids.append(c_.id)
+	check("and it's the only one down here", ids == ["halt"], ids); put(at(Vector2(5., 0.), Arena.u.floor + .05), across()); await secs(.1); check("not from the middle of the platform", tr.near(h).is_empty())
 	# stop it
 	await until(func(): return now().x > 45., 20.); await lever(0); var was: float = tr._swing.halt.at; Sfx.tally.clear(); await press(); check("the key throws it", Train.sets.halt == 1); await secs(.8); check("the lever has gone over", absf(tr._swing.halt.at - was) > .8, "%.2f to %.2f" % [was, tr._swing.halt.at]); check("and the arm has gone up", tr._swing.arm.at < .12 and tr._parts.SigStop.visible, "%.2f" % tr._swing.arm.at); check("it was heard: a lever, a relay, the arm", Sfx.tally.get("lever", 0) == 1 and Sfx.tally.get("relay", 0) == 1 and Sfx.tally.get("couple", 0) >= 1, Sfx.tally)
 	safe(); await train(-100.); t = await until(func(): return now().y < .01, 20.); check("the next one stops", now().y < .01, "after %.1f s" % t); check("on the mark", absf(now().x - T.mark) < .03, "%.3f of %.1f" % [now().x, T.mark]); await secs(1.); check("its gate opens", tr._open > .95 and tr._gate_shape.disabled, tr._open); check("and it waits", now().y == 0.)
@@ -24,14 +27,15 @@ func _levers() -> void:
 	await until(func(): return now().x > 74., 20.); await secs(.3); check("and goes on", now().x > 78. and tr.cars[0].visible, now()); await secs(2.); check("up the high line", now().x > 110. and tr.cars[0].visible and tr.cars[0].position.y > -7., now())
 	# too late to stop
 	await train(-12.); await lever(0); Train.sets.halt = 1; await until(func(): return now().x == INF or now().x > 40., 8.); check("too late is too late", now().y > 20. or now().x == INF, now()); Train.sets.halt = 0
-	# the points
-	await train(-119.); Train.piece = Train._away(Net.now() + 500.); await get_tree().physics_frame; await lever(1); Sfx.tally.clear(); await press(); check("the points go over", Train.sets.points == 1); await secs(.8); check("the tongues have moved", tr._tongue == 1. and tr._parts.Tongues.position.distance_to(tr._parts.Tongues0) > .1); check("with a noise like it", Sfx.tally.get("points", 0) == 1 and Sfx.tally.get("lever", 0) == 1, Sfx.tally)
-	safe(); await train(-60.); await until(func(): return now().x > 30., 10.); var off := []; for c in tr.cars: off.append(snappedf(Arena.under_local(c.position).x - T.u, .01))
+	# the points: from the cab, and not from the platform
+	await lever(0); tr.worked(Net.id(), "points", 1); tr.worked(Net.id(), "pace", 2); check("nobody on the platform can send it round or hurry it", Train.sets.points == 0 and Train.sets.pace == 1, Train.sets)
+	safe(); await train(-119., 11.); Train.sets.pace = 0; await cab(2.); check("in the cab, the blue one is for the route", tr.near(h).get("id", "") == "points", tr.near(h)); await cab(2.8); check("and the yellow for how fast", tr.near(h).get("id", "") == "pace", tr.near(h)); await cab(2.); Sfx.tally.clear(); await press(); check("the points go over", Train.sets.points == 1); await secs(.8); check("the tongues have moved", tr._tongue == 1. and tr._parts.Tongues.position.distance_to(tr._parts.Tongues0) > .1); check("with a noise like it", Sfx.tally.get("points", 0) == 1 and Sfx.tally.get("lever", 0) == 1, Sfx.tally); check("and the lever with them", absf(tr._swing.points.at - .44) < .15, tr._swing.points.at)
+	put(at(Vector2(6., 5.), Arena.u.floor + .05)); safe(); await train(-20.); await until(func(): return now().x > 30., 10.); var off := []; for c in tr.cars: off.append(snappedf(Arena.under_local(c.position).x - T.u, .01))
 	check("the train takes the branch", off[0] < -.4 and off[1] < -.4, off)
-	t = await until(func(): return now().x < 0., 12.); check("and comes straight round again", now().x < 0. and now().x != INF, "%.1f s later" % t); await until(func(): return now().x > -8., 12.); Sfx.tally.clear(); await press(); check("they're locked with a train on them", Train.sets.points == 1 and Sfx.tally.get("nope", 0) == 1, Sfx.tally)
-	Train.piece = Train._away(Net.now() + 500.); await secs(.1); await press(); check("and free again after it", Train.sets.points == 0)
+	t = await until(func(): return now().x < 0., 12.); check("and comes straight round again", now().x < 0. and now().x != INF, "%.1f s later" % t); Train.sets.pace = 0; await until(func(): return now().x > 5., 20.); await cab(2.); await press(); await secs(.3); check("on the points it's for the next time round, and they don't move from under it", Train.sets.points == 0 and tr._tongue == 1. and Train.side == 1., [Train.sets.points, tr._tongue, Train.side])
+	put(at(Vector2(6., 5.), Arena.u.floor + .05)); Train.piece = Train._away(Net.now() + 500.); await secs(.9); check("but after it they do", tr._tongue == 0., tr._tongue)
 	# how fast
-	await lever(2); await press(); check("express", Train.sets.pace == 2); safe(); await train(-110.); t = await until(func(): return now().y > 35.9, 8.); check("it speeds up", now().y > 35.9, "%.1f m/s after %.1f s" % [now().y, t]); await press(); check("slow", Train.sets.pace == 0); await until(func(): return now().x == INF or now().y < 11.1, 12.); await train(-110.); await until(func(): return now().y < 11.1, 8.); check("it slows down", now().y < 11.1, now().y); await press(); check("as usual", Train.sets.pace == 1)
+	safe(); Train.sets.pace = 1; await train(100.); Train.side = 0.; await cab(2.8); await press(); check("express", Train.sets.pace == 2); t = await until(func(): return now().y > 27., 8.); check("it speeds up", now().y > 27., "%.1f m/s after %.1f s" % [now().y, t]); await cab(2.8); await press(); check("slow", Train.sets.pace == 0); await until(func(): return now().y < 11.1, 12.); check("it slows down", now().y < 11.1, now().y); await cab(2.8); await press(); check("as usual", Train.sets.pace == 1); put(at(Vector2(6., 5.), Arena.u.floor + .05))
 	# nobody can keep it for ever
 	Train.sets.halt = 1; await train(-60.); await until(func(): return now().y < .01, 14.); t = await until(func(): return now().y > 1., 60.); check("it waits three quarters of a minute and no longer", t > 40. and t < 50. and Train.sets.halt == 0, "%.0f s" % t)
 	through = true
@@ -118,13 +122,13 @@ func _strips() -> void:
 	tr = Train.it; tr.reset(); safe(); Train.sets.halt = 1; put(at(Vector2(2.4, -4.2), Arena.u.floor + .05), along() + PI + .32); g.pitch = -.08; g.hud._lines.clear(); await train(-52.); await until(func(): return now().x > -9., 9.)
 	for i in 8: g.hud._lines.clear(); await photo("s1_%d" % i); await secs(.22)
 	await until(func(): return now().y < .01, 9.); await secs(1.5); Train.sets.halt = 0; await until(func(): return now().y > .3, 9.); for i in 4: g.hud._lines.clear(); await photo("s2_%d" % i); await secs(.3)
-	await train(-119.); Train.piece = Train._away(Net.now() + 500.); put(at(Vector2(1.2, -.2), Arena.u.floor + .05), along() - .12); g.pitch = -.42; await secs(.4); tr.worked(1, "points", 1); h.position = at(Vector2(2.4, 0.), Arena.u.floor); tr.worked(1, "points", 1); for i in 4: g.hud._lines.clear(); await secs(.17); await photo("s3_%d" % i)
+	await train(-119.); Train.piece = Train._away(Net.now() + 500.); put(at(Vector2(1.2, -.2), Arena.u.floor + .05), along() - .12); g.pitch = -.42; await secs(.4); Train.sets.points = 1; h.position = at(Vector2(2.4, 0.), Arena.u.floor); for i in 4: g.hud._lines.clear(); await secs(.17); await photo("s3_%d" % i)
 	put(at(Vector2(2.6, 3.4), Arena.u.floor + .05), along() - .1); g.pitch = -.05; safe(); Train.sets.pace = 2; await train(-60., 36.); await until(func(): return now().x > -6., 9.); for i in 8: g.hud._lines.clear(); await photo("s4_%d" % i); await secs(.1)
 ## All of it in one go, to be filmed:  --write-movie x.png --fixed-fps 30 -- --lab --solo --ride=tour --steady
 func _tour() -> void:
 	tr = Train.it; tr.reset(); Sfx.sound = .9; Sfx.music = .22; safe(); var way := along(); var u: Dictionary = Arena.u; var D: Dictionary = Arena.data.desk; g.hud._lines.clear()
 	Train.piece = Train._away(Net.now() + 500.); put(at(Vector2(5.6, 1.7), u.floor + .05), across()); safe(); g.pitch = -.12; await secs(.4); print("TOUR from picture %d" % Engine.get_frames_drawn())
-	await _steer(at(Vector2(D.u + .8, .75), 0.), .15, 2.5, -.14); await _pan(across(), -.14, .45); tr.use(h); await secs(.9); await train(-88.); await _pan(way + PI + .3, -.1, .5)
+	await _steer(at(Vector2(D.u + .8, 0.), 0.), .15, 2.5, -.14); await _pan(across(), -.14, .45); tr.use(h); await secs(.9); await train(-88.); await _pan(way + PI + .3, -.1, .5)
 	var go := at(Vector2(2.5, -2.4), 0.); var n := 0; while n < 110 and Vector2(go.x - h.position.x, go.z - h.position.z).length() > .3: n += 1; g.yaw = lerp_angle(g.yaw, way + PI + .3, .07); g.pitch = lerpf(g.pitch, -.08, .05); var w := facing(go - h.position); h.move = Vector2(0, -1).rotated(angle_difference(w, g.yaw)); await get_tree().physics_frame
 	h.move = Vector2.ZERO; while now().y > .01: g.yaw = lerp_angle(g.yaw, way + PI + .42, .012); await get_tree().physics_frame
 	await secs(.55); await _pan(across(), -.12, .5); await _steer(at(Vector2(2.3, -4.5), 0.), .25, 1.5, -.12); Train.sets.halt = 0; tr._shown(); h.move = Vector2(0, -1); g.yaw = across(); await until(func(): return Train.local(h.position, Train.felt).x < .2, 2.); h.move = Vector2.ZERO; await _pan(way, -.12, .6); tr.use(h)
@@ -134,7 +138,7 @@ func _tour() -> void:
 	for i in 6: tr.steer(-1., 1.); tr.steer(0., 1.); g.yaw = lerp_angle(g.yaw, way, .1); await get_tree().physics_frame
 	while now().y > .01: g.yaw = lerp_angle(g.yaw, way, .05); g.pitch = lerpf(g.pitch, -.14, .04); await get_tree().physics_frame
 	await secs(.7); tr.use(h); await _pan(way - PI / 2., -.12, .5); h.move = Vector2(0, -1); await until(func(): return Arena.under_local(h.position).x > 2.4, 2.); h.move = Vector2.ZERO; Train.sets.halt = 0; tr._free_at = -9.; await _steer(at(Vector2(D.u + .85, -.05), 0.), .15, 2.5, -.3)
-	h.move = Vector2.ZERO; await until(func(): g.yaw = lerp_angle(g.yaw, way + PI / 2., .06); return now().x > 40. or now().x == INF, 9.); Train.piece = Train._away(Net.now() + 500.); await _pan(across() - .5, -.34, .6); tr.sets.points = 0; tr.worked(1, "points", 1); await secs(1.1); await _steer(at(Vector2(D.u + .85, -.8), 0.), .12, 1.2, -.16); await _pan(across() - .15, -.16, .3); tr.use(h); await secs(.5)
+	h.move = Vector2.ZERO; await until(func(): g.yaw = lerp_angle(g.yaw, way + PI / 2., .06); return now().x > 40. or now().x == INF, 9.); Train.piece = Train._away(Net.now() + 500.); await _pan(across() - .5, -.34, .6); Train.sets.points = 1; await secs(1.6)
 	for i in 4: var m := foe(["snapcase", "trunk", "snapcase", "duffel"][i], at(Vector2(-1.6 + .3 * (i % 2), -3. + i * 2.4), u.bed)); m.state = Monster.STUN; m.stun_for = 99.; m.hp = 90.; m.top_hp = 90.
 	await train(-119., 36.); h.move = Vector2.ZERO; go = at(Vector2(3.2, -2.6), 0.); await _steer(go, .5, 1.6, -.1); var k := 0; while k < 150: k += 1; g.yaw = lerp_angle(g.yaw, way + PI + .4, .07); g.pitch = lerpf(g.pitch, -.12, .06); await get_tree().physics_frame
 	await secs(2.4)
@@ -158,3 +162,12 @@ func _guest() -> void:
 	check("and hears the notches", Train.notch == 6 and Train.piece.why == "n6", Train.piece); await secs(float(Net.args.get("ride_on", 9.))); check("still on it", h.aboard and h.driving(), now())
 	for i in 6: tr.steer(-1., 1.); tr.steer(0., 1.); await secs(.1)
 	await until(func(): return now().y < .01, 12.); check("and it stops again", now().y < .01); tr.use(h); await secs(.6); check("let go", Train.driver == 0); await secs(1.)
+## The one lever on the platform, and the two in the cab.
+func _cabin() -> void:
+	tr = Train.it; tr.reset(); safe(); g.hud._lines.clear(); Train.piece = Train._away(Net.now() + 500.); put(at(Vector2(4.4, .9), Arena.u.floor + .05), across() - .25); g.pitch = -.14; await secs(.6); await photo("k_far"); await lever(0); g.pitch = -.2; await secs(.4); await photo("k_desk")
+	Train.sets.pace = 0; await train(90., 11.); Train.side = 0.
+	for q in [["k_front", 1.6, 0.], ["k_route", 2., 1.3], ["k_speed", 2.8, 1.3], ["k_back", 2.6, .5]]:
+		h.aboard = true; h.position = Train.world(Vector3(-.25, Train.FLOOR + .02, q[1]), Train.felt); h._local = Train.local(h.position, Train.felt); h.velocity = Vector3.ZERO
+		for i in 24: g.yaw = facing(Train.heading(h.position, Net.now())) + q[2]; h.look = g.yaw; g.pitch = -.3; safe(); await get_tree().process_frame
+		g.hud._lines.clear(); await photo(q[0])
+	through = true

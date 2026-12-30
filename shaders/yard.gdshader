@@ -17,9 +17,11 @@ uniform float throw_ = 0.;         // changes the lines from one blow to the nex
 uniform int fog_kind; uniform int ink_kind; uniform int glow_a; uniform int glow_b; uniform int glow_c; uniform int glow_d;
 uniform int soft = 999;             // from this number on, kinds are patches on one and the same thing, and there's no line between them
 uniform int stuck = 0;             // 0: the dots lie on the screen. 1: they stay on things. 2 and 3: only the dots of either, for looking at them
-uniform float quiet = .72;          // how much of their spread the ones on the screen keep: 1 is as they first were
+uniform float quiet = .72;          // how much of their spread the dots keep: 1 is as they first were
+uniform float nearer = 0.;          // and how much of that is taken off what is near
 uniform float murk = 40.;           // how far off things lose their colour, and are only shapes in the fog
 uniform vec3 moon_at = vec3(.2, .24, -.95);
+const float NEAR_ = 3., FAR_ = 30.;   // from here to there they come in
 void vertex() { POSITION = vec4(VERTEX.xy * 2., 1., 1.); }
 float hash(float x) { return fract(sin(x * 91.7) * 9871.3); }
 float billow(float az, float el, float t) { return sin(az * 5. + 2.6 * sin(el * 13. + az) + t * .1) + .9 * sin(el * 21. + 2.2 * sin(az * 3. + 1.)) + .35 * sin(az * 17. + el * 30.); }
@@ -50,13 +52,13 @@ void fragment() {
 		if (z > 9e3) { float up = cos(asin(clamp(look.y, -1., 1.))); vec2 q = vec2(atan(-look.z, look.x) * max(.05, floor(up * 6. + .5) / 6.), asin(clamp(look.y, -1., 1.))); b = dots(q, vec2(px, 0.), vec2(0., px)); }   // the sky's hang in the sky
 		else { float h = texelFetch(normals, p, 0).w; if (h < .99 && h > .005) b = h; }   // whatever has none of its own keeps the screen's
 	}
-	if (stuck == 0) b = .5 + (b - .5) * quiet;
+	float raw = b, much = quiet * mix(1., smoothstep(NEAR_, FAR_, z), nearer); if (stuck < 2) b = .5 + (b - .5) * much;
 	if (z > 9e3) c = heavens(look, b, px, TIME);
 	else if (id == fog_kind) { vec3 w = eye + look * ((eye.y + 9.) / max(.004, -look.y)); vec2 q = vec2(w.x, -w.z); float n = sin(q.x * .11 + 1.6 * sin(q.y * .07 + TIME * .2)) + sin(q.y * .16 + 1.4 * sin(q.x * .09 - TIME * .15)) + (b - .5) * .3; c = z > 95. ? fog[0] : n > .55 ? fog[0] : n > -.5 ? fog[1] : fog[2]; }
 	else {
 		int tone = s.r + (b - .5) * .1 < .17 ? 0 : s.r + (b - .5) * .07 < .5 ? 1 : 2; bool warm = s.g + (b - .5) * .4 > .34, shines = id == glow_a || id == glow_b || id == glow_c || id == glow_d; if (warm) tone = min(tone + 1, 2); if (shines) tone = 1;
 		c = z > murk + (b - .5) * 2.5 && !(shines && z < 60.) ? ridge[2 - tone] : ink_of(id, tone); if (warm && !shines && s.g + (b - .5) * .8 > .95) c = mix(c, lampglow, .5);
-		if (tone == 0 && z < min(34., murk) && !shines && (stuck == 1 ? b < .15 : ((p.x + p.y) & 3) == 0)) c = stuck == 1 ? ink : mix(c, ink, quiet);
+		if (tone == 0 && z < min(34., murk) && !shines && (stuck == 1 ? raw < .15 * much : ((p.x + p.y) & 3) == 0)) c = stuck == 1 ? ink : mix(c, ink, much);
 		if (z < 26. && id != ink_kind) { ivec2 l = p - ivec2(1, 0), u = p - ivec2(0, 1); vec3 n = texelFetch(normals, p, 0).xyz * 2. - 1.; float zl = far_at(l, ip, size), zu = far_at(u, ip, size); if (abs(z - zl) < 1.2 && abs(z - zu) < 1.2 && (dot(n, texelFetch(normals, l, 0).xyz * 2. - 1.) < .8 || dot(n, texelFetch(normals, u, 0).xyz * 2. - 1.) < .8 || other(id, l) || other(id, u))) c = mix(c, ink, .75); }
 	}
 	float n = gap(p, ip, size);

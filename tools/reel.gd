@@ -141,8 +141,8 @@ func _r_swing() -> void:
 	tip("The washing, too", func(): return c0.spring.joints[0].tip, Vector2(80, -30), 2.); for i in 3: Arena.blast(h.position - way * 2.4 + Vector3.UP * 1.6, 9., 30.); h._springs.kick(way * 5. + Vector3.UP * 2.); await secs(.55)
 	await secs(.5)
 func _r_train() -> void:
-	await fight(1, []); var way := along(); var u: Dictionary = Arena.u; var D: Dictionary = Arena.data.desk; tr.reset(); Train.piece = Train._away(Net.now() + 500.); put(at(Vector2(D.u + .8, .75), u.floor + .05), across()); safe(); g.pitch = -.14; g.hud._lines.clear(); await secs(.6)
-	roll(); say("THE LEVERS", "Stop the train here, switch the points, or set how fast it goes."); await secs(.7); tr.use(h); tip("Everybody in the game sees it go over", func(): return tr._top("halt"), Vector2(-104, 62), 1.8); await secs(1.7); stop()
+	await fight(1, []); var way := along(); var u: Dictionary = Arena.u; var D: Dictionary = Arena.data.desk; tr.reset(); Train.piece = Train._away(Net.now() + 500.); put(at(Vector2(D.u + .8, 0.), u.floor + .05), across()); safe(); g.pitch = -.14; g.hud._lines.clear(); await secs(.6)
+	roll(); say("THE LEVER", "Stop the train here, or let it through. The route and the speed are set in the cab."); await secs(.7); tr.use(h); tip("Everybody in the game sees it go over", func(): return tr._top("halt"), Vector2(-104, 62), 1.8); await secs(1.7); stop()
 	put(at(Vector2(2.5, -2.4), u.floor + .05), way + PI + .34); safe(); g.pitch = -.08; await train(-88.); await until(func(): return now().x > -24., 9.); g.hud._lines.clear(); roll(); say("THE 11:40", "Real speed and real brakes: the cars bunch up, tip forward and rock back."); tip("Sparks off the brakes", func(): return Train.world(Vector3(1.5, .6, 4.), Train.seen), Vector2(-120, -20), 2.2)
 	while now().y > .01: g.yaw = lerp_angle(g.yaw, way + PI + .42, .012); await get_tree().physics_frame
 	await secs(.7); stop(); h.aboard = true; h.position = Train.world(Vector3(-.1, Train.FLOOR + .02, 1.5), Train.felt); h._local = Train.local(h.position, Train.felt); g.yaw = way; h.look = way; await secs(.3); tr.use(h); Train.sets.halt = 0; for i in 3: tr.steer(1., 1.); tr.steer(0., 1.)
